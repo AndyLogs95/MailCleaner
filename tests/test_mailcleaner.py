@@ -19,7 +19,7 @@ from mailcleaner.config import ROOT, Config, load_config
 from mailcleaner.gmail import Gmail, LoginNeeded
 from mailcleaner.local_ai import LocalClassifier
 from mailcleaner.mail import Mail, parse_message
-from mailcleaner.rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SPAM, apply_rules, matches
+from mailcleaner.rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SPAM, Decision, apply_rules, matches, raise_important
 from mailcleaner.store import Store
 
 ME = "eu@gmail.com"
@@ -790,3 +790,50 @@ def test_published_settings_use_the_local_ai(tmp_path):
     old = tmp_path / "config.toml"
     old.write_text('[claude]\nmod = "api"', encoding="utf-8")
     assert load_config(old).mode == "api"  # settings written before the section was renamed
+
+
+# --- mails that are important whatever the AI says ---
+
+@pytest.mark.parametrize("subject", [
+    "Alertă de securitate", "Sicherheitswarnung für dein Konto", "Security alert", "New sign-in on Windows",
+    "Dein Passwort wurde geändert", "Contul tău a fost recuperat", "Informare privind un incident de securitate",
+    "Factura 123 a fost generată", "Ihre Rechnung Nr. 5", "Zahlungserinnerung", "Payment failed",
+    "Abonamentul se încheie mâine", "Ihr Konto wird in 7 Tagen gelöscht", "Your account will be deleted",
+    "Kündigung Ihres Vertrags", "Ihr Termin am Montag", "Confirmare programare",
+])
+def test_clearly_important_mail_is_raised(subject):
+    mail = Mail(id="1", subject=subject, dmarc="pass")
+    assert raise_important(mail, Decision(NOTIFICATION, "m", "claude")).category == IMPORTANT
+
+
+@pytest.mark.parametrize("subject", [
+    "Kauf auf Rechnung: 20 % Rabatt", "Your parcel is on its way", "Neue Schuhe für dich",
+    "5 joburi noi", "Contacte noi în rețeaua ta", "Determinare și curaj", "Willkommen bei uns",
+])
+def test_ordinary_mail_is_not_raised(subject):
+    decision = Decision(NEWSLETTER, "m", "claude")
+    assert raise_important(Mail(id="1", subject=subject, dmarc="pass"), decision) == decision
+
+
+def test_rules_do_not_help_a_suspicious_sender():
+    low = Decision(NOTIFICATION, "m", "claude")
+    for mail in (Mail(id="1", subject="Security alert", dmarc="fail"),
+                 Mail(id="1", subject="Security alert", dmarc="necunoscut"),
+                 Mail(id="1", subject="Security alert", dmarc="pass", labels=frozenset({"CATEGORY_PROMOTIONS"}))):
+        assert raise_important(mail, low) == low
+    phishing = message("1", subject="Security alert")
+    c = cleaner(FakeService(phishing), FakeClaude("spam"))
+    assert c.run(apply=True) == {SPAM: 1}  # the AI still decides about spam
+
+
+def test_raised_mail_gets_the_important_label():
+    service = FakeService(message("1", subject="Security alert"))
+    assert cleaner(service, FakeClaude("notificare")).run(apply=True) == {IMPORTANT: 1}
+
+
+def test_bulk_raises_only_recent_mails(monkeypatch):
+    service = FakeService(*(old_mail(i, subject="Security alert", age_days=d, labels=("INBOX", "CATEGORY_UPDATES"))
+                            for i, d in (("nou", 2), ("vechi", 400))))
+    sorter(monkeypatch, service).run(apply=True)
+    assert LABELS[IMPORTANT] in in_order(service, "nou")
+    assert LABELS[IMPORTANT] not in in_order(service, "vechi")

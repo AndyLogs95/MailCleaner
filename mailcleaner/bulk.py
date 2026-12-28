@@ -16,7 +16,7 @@ from . import index
 from .classifier import ClassifyError, FatalClassifyError
 from .cleaner import DELETE, LABELS, TOPICS
 from .mail import Mail
-from .rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SENSITIVE, SPAM, Decision, matches
+from .rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SENSITIVE, SPAM, Decision, matches, raise_important
 
 INBOX_QUERY = "in:inbox"
 OLD_DAYS = 30
@@ -202,6 +202,12 @@ class BulkSorter:
             return Decision(IMPORTANT, "expeditor din lista mereu_important", "regulă"), topic, False
         if category == SPAM:  # a group verdict is never enough to move a mail to Spam
             return Decision(REVIEW, "pare spam", "claude"), topic, False
+        if not old:  # an old alert or appointment no longer needs attention
+            mail = Mail(id=row["message_id"], subject=row["subject"], dmarc=row["dmarc"],
+                        labels=frozenset(json.loads(row["labels"])))
+            raised = raise_important(mail, Decision(category, "sortat după expeditor", "AI"))
+            if raised.source == "regulă":
+                return raised, topic, False
         if unit.protected:
             return Decision(category, f"de păstrat: {unit.protected}", "claude"), topic, False
         if (not keep and old and not personal and category in (NEWSLETTER, NOTIFICATION)

@@ -15,6 +15,29 @@ SENSITIVE = re.compile(
     r"|invoice|payment|overdue|password|security|appointment|deadline", re.I)
 
 
+# Subjects that are important whatever a small model thinks. Each entry: (reason, words).
+CLEARLY_IMPORTANT = [(reason, re.compile(words, re.I)) for reason, words in (
+    ("alertă de securitate",
+     r"alert[ăa] de securitate|security alert|sicherheits(warnung|alarm|hinweis)"
+     r"|incident\w* de securitate|security (incident|breach|update from)|data breach|datenleck"
+     r"|(new|unusual|suspicious) (sign-?in|log-?in|device)|(neue|ungewöhnliche) anmeldung"
+     r"|neues gerät|(conectare|autentificare) nouă|dispozitiv nou"
+     r"|(password|passwort|parola)\b.{0,30}(changed|reset|geändert|zurückgesetzt|schimbat|resetat)"
+     r"|(account|konto|cont\w*)\b.{0,30}(recovered|wiederhergestellt|recuperat)"
+     r"|schutz ihrer (persönlichen )?daten"),
+    ("plată sau factură",
+     r"\bfactur[aăi]\b|(?<!auf )\brechnung\b|\binvoice\b|mahnung|zahlungserinnerung|zahlungsaufforderung"
+     r"|(payment|zahlung|plata)\b.{0,20}(failed|declined|due|overdue|fehlgeschlagen|fällig|eșuat|respins)"
+     r"|scadent|scadență|restanț"),
+    ("cont sau abonament care se închide",
+     r"(account|konto|cont\w*|abonament\w*|subscription|abo)\b.{0,40}"
+     r"(will be (deleted|closed)|gelöscht|geschlossen|läuft ab|expir|se încheie|închis|șters)"),
+    ("act sau termen",
+     r"\b(contract\w*|vertrag\w*|kündigung|widerspruch|mandant|aktenzeichen|gericht\w*|instanț[ăa])\b"
+     r"|\bihr verfahren\b|\b(termin|programare\w*|appointment)\b|\bprüfung\b"),
+)]
+
+
 @dataclass(frozen=True)
 class Decision:
     category: str
@@ -40,6 +63,17 @@ def apply_rules(mail: Mail, config: Config) -> Decision | None:
         if "CATEGORY_SOCIAL" in mail.labels:
             return Decision(NOTIFICATION, "notificare de la o rețea socială", "regulă")
     return None
+
+
+def raise_important(mail: Mail, decision: Decision) -> Decision:
+    """Correct a verdict that is too low. Runs after the AI, which still decides about spam."""
+    if (decision.category not in (READ, NOTIFICATION, NEWSLETTER) or mail.dmarc != "pass"
+            or mail.labels & {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL"}):
+        return decision
+    for reason, words in CLEARLY_IMPORTANT:
+        if words.search(mail.subject):
+            return Decision(IMPORTANT, f"{reason}: {decision.reason}", "regulă")
+    return decision
 
 
 def guard_spam(category: str, certain: bool, protected: bool, reason: str) -> Decision:

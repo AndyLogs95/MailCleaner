@@ -7,7 +7,7 @@ from .classifier import ClassifyError
 from .config import Config
 from .mail import Mail, parse_message
 from .rules import (IMPORTANT, NEWSLETTER, NOTIFICATION, READ, REVIEW, SPAM,
-                    Decision, apply_rules, guard_spam, matches)
+                    Decision, apply_rules, guard_spam, matches, raise_important)
 
 DELETE = "de_sters"  # only a proposal: the user empties it
 LABELS = {
@@ -63,7 +63,8 @@ class Cleaner:
         if verdict.categorie == SPAM and mail.dmarc != "fail" and mail.address != own_address:
             protected = (matches(mail.address, self.config.never_spam)
                          or self.gmail.has_written_to(mail.address))
-        return guard_spam(verdict.categorie, verdict.sigur, protected, verdict.motiv)
+        return raise_important(
+            mail, guard_spam(verdict.categorie, verdict.sigur, protected, verdict.motiv))
 
     def plan_change(self, mail: Mail, decision: Decision, label_ids) -> tuple[list, list]:
         if decision.category == SPAM:
