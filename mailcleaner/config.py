@@ -12,8 +12,9 @@ class Config:
     query: str = "in:inbox newer_than:30d"
     max_per_run: int = 50
     archive_newsletters: bool = False
-    use_plan: bool = True  # Claude Code on the user's plan; False = API key
+    mode: str = "local"  # local, abonament (Claude Code on the user's plan) or api
     model: str = "claude-opus-5-6"
+    local_model: str = "qwen2.5:7b"
     max_chars: int = 4000
     important: tuple[str, ...] = ()
     never_spam: tuple[str, ...] = ()
@@ -31,17 +32,19 @@ def load_config(path: Path = ROOT / "config.toml") -> Config:
     if not path.exists():  # first start: begin with the published defaults
         shutil.copyfile(ROOT / "config.example.toml", path)
     data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    general, claude, senders = (data.get(k, {}) for k in ("general", "claude", "expeditori"))
-    mode = claude.get("mod", "abonament")
-    if mode not in ("abonament", "api"):
-        raise ValueError("config.toml: „mod” trebuie să fie \"abonament\" sau \"api\"")
+    general, ai, senders = (data.get(k, {}) for k in ("general", "ai", "expeditori"))
+    ai = ai or data.get("claude", {})  # the older name of the section
+    mode = ai.get("mod", Config.mode)
+    if mode not in ("local", "abonament", "api"):
+        raise ValueError("config.toml: „mod” trebuie să fie \"local\", \"abonament\" sau \"api\"")
     return Config(
-        use_plan=mode == "abonament",
+        mode=mode,
         query=general.get("cautare", Config.query),
         max_per_run=int(general.get("maxim_pe_rulare", Config.max_per_run)),
         archive_newsletters=bool(general.get("arhiveaza_newsletter", False)),
-        model=claude.get("model", Config.model),
-        max_chars=int(claude.get("maxim_caractere", Config.max_chars)),
+        model=ai.get("model", Config.model),
+        local_model=ai.get("model_local", Config.local_model),
+        max_chars=int(ai.get("maxim_caractere", Config.max_chars)),
         important=_senders(senders, "mereu_important"),
         never_spam=_senders(senders, "niciodata_spam"),
         always_spam=_senders(senders, "mereu_spam"),

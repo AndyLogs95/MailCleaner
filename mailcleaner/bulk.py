@@ -20,8 +20,6 @@ from .rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SENSITIVE, SPAM,
 
 INBOX_QUERY = "in:inbox"
 OLD_DAYS = 30
-UNITS_PER_CALL = 35
-PARALLEL_CALLS = 3
 WRITE_AT_ONCE = 500
 
 # Mails that must never be proposed for deletion. Gmail searches their full text.
@@ -119,7 +117,7 @@ class BulkSorter:
                  should_stop=lambda: False):
         if not hasattr(claude, "ask"):
             raise FatalClassifyError(
-                "Sortarea întregului Inbox merge numai cu mod = \"abonament\" în config.toml.")
+                "Sortarea întregului Inbox merge cu mod = \"local\" sau \"abonament\" în config.toml.")
         self.gmail, self.store, self.claude, self.config = gmail, store, claude, config
         self.out, self.progress, self.should_stop = out, progress, should_stop
 
@@ -165,17 +163,18 @@ class BulkSorter:
 
     def judge(self, units: list[Unit]) -> None:
         by_key = {u.key: u for u in units}
-        for size in (UNITS_PER_CALL, 10):  # a second, smaller try for what was left out
+        together = self.claude.parallel_calls
+        for size in (self.claude.units_per_call, max(1, self.claude.units_per_call // 4)):  # a second, smaller try for what was left out
             known = {r[0] for r in self.store.db.execute("SELECT unit FROM bulk_verdicts")}
             todo = [u for u in units if u.key not in known]
             parts = [todo[i:i + size] for i in range(0, len(todo), size)]
             done = 0
-            for start in range(0, len(parts), PARALLEL_CALLS):
+            for start in range(0, len(parts), together):
                 if self.should_stop():
                     return
-                with ThreadPoolExecutor(PARALLEL_CALLS) as pool:
+                with ThreadPoolExecutor(together) as pool:
                     futures = [pool.submit(self._ask, p)
-                               for p in parts[start:start + PARALLEL_CALLS]]
+                               for p in parts[start:start + together]]
                 for future in futures:
                     done += 1
                     try:
@@ -188,14 +187,14 @@ class BulkSorter:
                             "INSERT OR REPLACE INTO bulk_verdicts VALUES (?,?,?,?,?)",
                             [(k, by_key[k].address, a.categorie, a.subiect, int(a.pastreaza))
                              for k, a in answers.items()])
-                self.progress(f"Claude evaluează expeditorii: {done} din {len(parts)} pachete")
+                self.progress(f"Evaluez expeditorii: {done} din {len(parts)} pachete")
 
     # --- deciding ---
 
     def decide(self, unit: Unit, row, verdict, now: datetime) -> tuple[Decision, str, bool]:
         """Return (decision, topic, leaves the inbox) for one mail."""
         if verdict is None:
-            return Decision(REVIEW, "fără răspuns de la Claude", "claude"), "altele", False
+            return Decision(REVIEW, "fără răspuns de la AI", "claude"), "altele", False
         category, topic, keep = verdict["category"], verdict["topic"], bool(verdict["keep"])
         old = datetime.fromtimestamp(row["sent_ms"] / 1000) < now - timedelta(days=OLD_DAYS)
         personal = unit.key == row["message_id"]

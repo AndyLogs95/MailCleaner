@@ -59,7 +59,7 @@ def _run(args, address: str, store) -> None:
         cost = classifier.cost()
         if classifier.calls:
             estimate = f", aproximativ ${cost:.4f}" if cost is not None else ""
-            print(f"\nClaude a citit {classifier.calls} mailuri{estimate}.")
+            print(f"\nAI-ul a citit {classifier.calls} mailuri{estimate}.")
     print("\nRezumat:" if counts else "\nNiciun mail nou.")
     for category, count in counts.most_common():
         print(f"  {ICONS.get(category, category)}: {count}")

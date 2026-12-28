@@ -332,7 +332,7 @@ async function refresh() {
 async function loop() { await refresh(); setTimeout(loop, state && (state.running || state.login.active) ? 1000 : 4000); }
 for (const kind of ["simulare", "ordine", "ordine_tot", "spam", "anulare"]) $(kind).onclick = () => {
   if (kind === "anulare" && !confirm("Anulez schimbările făcute la ultima sortare " + (account ? "din " + account : "din fiecare cont") + "?")) return;
-  if (kind === "ordine_tot" && !confirm("Sortez tot Inboxul " + (account ? "din " + account : "din toate conturile") + "?\n\nPoate dura peste o oră la un Inbox mare și consumă din abonamentul Claude. Reclamele vechi ies din Inbox. Nu se șterge nimic.")) return;
+  if (kind === "ordine_tot" && !confirm("Sortez tot Inboxul " + (account ? "din " + account : "din toate conturile") + "?\n\nPoate dura peste o oră la un Inbox mare. Reclamele vechi ies din Inbox. Nu se șterge nimic.")) return;
   topic = ""; everything = false;
   filter = kind === "spam" ? "in_spam" : ""; selected.clear();
   send(kind, {account});

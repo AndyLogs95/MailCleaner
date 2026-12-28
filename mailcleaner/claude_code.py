@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from .classifier import SYSTEM, Classifier, ClassifyError, FatalClassifyError, Verdict, build_prompt
 from .config import Config
+from .local_ai import LocalClassifier
 from .mail import Mail
 
 TIMEOUT_SECONDS = 180
@@ -42,6 +43,9 @@ def clean_env() -> dict[str, str]:
 
 
 class ClaudeCodeClassifier:
+    units_per_call = 35
+    parallel_calls = 3
+
     def __init__(self, model: str, max_chars: int, run=subprocess.run):
         self.max_chars = max_chars
         self.calls = 0
@@ -115,5 +119,7 @@ class ClaudeCodeClassifier:
 
 
 def make_classifier(config: Config):
-    backend = ClaudeCodeClassifier if config.use_plan else Classifier
+    if config.mode == "local":
+        return LocalClassifier(config.local_model, config.max_chars)
+    backend = ClaudeCodeClassifier if config.mode == "abonament" else Classifier
     return backend(config.model, config.max_chars)

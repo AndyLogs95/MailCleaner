@@ -1,10 +1,12 @@
 import base64
 import http.client
+import io
 import json
 import re
 import subprocess
 import threading
 import time
+import urllib.error
 
 import anthropic
 import httpx2
@@ -15,6 +17,7 @@ from mailcleaner.classifier import Classifier, ClassifyError, FatalClassifyError
 from mailcleaner.cleaner import LABELS, Cleaner
 from mailcleaner.config import ROOT, Config, load_config
 from mailcleaner.gmail import Gmail, LoginNeeded
+from mailcleaner.local_ai import LocalClassifier
 from mailcleaner.mail import Mail, parse_message
 from mailcleaner.rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SPAM, apply_rules, matches
 from mailcleaner.store import Store
@@ -181,7 +184,7 @@ def test_rules():
 
 
 def test_shipped_config_is_valid():
-    assert load_config(ROOT / "config.toml") == Config()
+    assert load_config(ROOT / "config.example.toml") == Config()
 
 
 # --- main flow ---
@@ -622,6 +625,8 @@ def test_migrate_and_remove(monkeypatch, tmp_path):
 # --- the whole inbox at once ---
 
 class BulkClaude:
+    units_per_call, parallel_calls = 35, 3
+
     """Says "newsletter, not worth keeping" about everything, unless told otherwise."""
 
     def __init__(self, **by_word):
@@ -738,3 +743,50 @@ def test_mass_delete_in_the_interface_skips_protected_mails(ui):
     call("POST", "/api/actiune", {"action": "cos", "all": everything, "total": 3}, **auth)
     finish(call, token)
     assert ["TRASH" in service.mails[i]["labelIds"] for i in "012"] == [False, True, True]
+
+
+# --- the model on this PC ---
+
+def local(answer=None, error=None, model="qwen2.5:7b"):
+    seen = []
+
+    def open_url(request, timeout):
+        seen.append(request)
+        if error:
+            raise error
+        return io.BytesIO(json.dumps({"message": {"content": answer}}).encode())
+    return LocalClassifier(model, 9000, open_url), seen
+
+
+def test_local_ai_asks_only_this_pc():
+    ai, seen = local('{"motiv": "m", "categorie": "spam", "sigur": true}')
+    assert ai.classify(Mail(id="1", body="x" * 9000)).categorie == "spam"
+    assert seen[0].full_url.startswith("http://127.0.0.1:")
+    body = json.loads(seen[0].data)
+    assert body["format"]["properties"]["categorie"]["enum"] and len(body["messages"][1]["content"]) < 3500
+
+
+@pytest.mark.parametrize("error, expected, words", [
+    (urllib.error.URLError(ConnectionRefusedError()), FatalClassifyError, "Pornește Ollama"),
+    (urllib.error.HTTPError("u", 404, "", {}, None), FatalClassifyError, "ollama pull"),
+    (urllib.error.HTTPError("u", 500, "", {}, None), ClassifyError, "500"),
+    (TimeoutError(), ClassifyError, "la timp"),
+])
+def test_local_ai_failures_are_explained(error, expected, words):
+    with pytest.raises(expected, match=words):
+        local(error=error)[0].classify(Mail(id="1"))
+
+
+def test_local_ai_refuses_cloud_models_and_broken_answers():
+    with pytest.raises(FatalClassifyError, match="serverele"):
+        local(model="qwen3.5:397b-cloud")
+    with pytest.raises(ClassifyError):
+        local('{"categorie": "altceva"}')[0].classify(Mail(id="1"))
+
+
+def test_published_settings_use_the_local_ai(tmp_path):
+    config = load_config(ROOT / "config.example.toml")
+    assert config.mode == "local" and isinstance(claude_code.make_classifier(config), LocalClassifier)
+    old = tmp_path / "config.toml"
+    old.write_text('[claude]\nmod = "api"', encoding="utf-8")
+    assert load_config(old).mode == "api"  # settings written before the section was renamed
