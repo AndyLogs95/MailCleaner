@@ -1,0 +1,20 @@
+# Private: accounts, keys, mail lists, personal settings. Never publish these.
+/conturi/
+/config.toml
+.env
+.env.*
+!.env.example
+credentials*.json
+client_secret*.json
+token*.json
+*.db
+*.db-*
+*.log
+
+# Local tools and build output
+.venv/
+__pycache__/
+.pytest_cache/
+.claude/
+build/
+dist/

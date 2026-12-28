@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailCleaner</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2421;--soft:#5d6863;--line:#dde1dc;--accent:#1f6b52;--on:#fff;
+--important:#c8372d;--de_citit:#b07a00;--notificare:#2f6fb3;--newsletter:#75807b;--de_verificat:#c2600c;--spam:#7a3fa0;--de_sters:#8a5a44;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--card:#1e2421;--ink:#e8ece9;--soft:#9ba7a1;--line:#323a36;--accent:#6cc7a5;--on:#10231b;
+--important:#ff8074;--de_citit:#e6b53d;--notificare:#7fb4ec;--newsletter:#a3aea9;--de_verificat:#f39a4e;--spam:#c795ea;--de_sters:#cf9c82}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0;font-weight:650}
+.accounts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;align-items:center}
+.accounts button,.pick button,.pick select{padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);font:inherit;font-size:14px;color:inherit}
+.accounts button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.accounts .plain{border-style:dashed}
+.accounts .out{border-color:transparent;background:none;color:var(--important)}
+.pick{position:sticky;bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;padding:10px 14px;border:1px solid var(--accent);border-radius:12px;background:var(--card);box-shadow:0 6px 24px #0003}
+.pick strong{margin-right:auto}
+.pick button,.pick select{border-radius:8px}
+.pick .danger{color:var(--important);border-color:var(--important)}
+.pick button:disabled,.pick select:disabled{opacity:.5}
+.all{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:2px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.actions button{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:550}
+.actions .main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.actions button:disabled{opacity:.5;cursor:default}
+#status{margin:20px 0;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:48px}
+#status.error{border-color:var(--important);color:var(--important)}
+#bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px}
+#bar i{display:block;height:100%;width:30%;background:var(--accent);animation:go 1.4s ease-in-out infinite alternate}
+@keyframes go{to{margin-left:70%}}
+@media (prefers-reduced-motion:reduce){#bar i{animation:none;width:100%;opacity:.6}}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.filters button{text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.filters button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.filters b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.filters span{font-size:13px;color:var(--soft)}
+.topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.topics button{padding:4px 11px;border:1px solid var(--line);border-radius:99px;background:none;font-size:13px;color:var(--soft)}
+.topics button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.help{margin-top:16px;padding:12px 16px;border-left:3px solid var(--de_sters);background:var(--card);font-size:14px}
+.wipe{display:block;margin-top:10px;padding:8px 14px;border:1px solid var(--important);border-radius:8px;background:none;color:var(--important);font-weight:600}
+.wipe:disabled{opacity:.5}
+.keep{color:var(--accent);font-weight:600}
+.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--c,var(--soft))}
+.all{margin:0 0 10px 17px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:22px 0 10px}
+.tools h2{font-size:16px;margin:0}
+input[type=search]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;width:min(300px,100%)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+li{display:grid;grid-template-columns:18px 118px minmax(0,1fr) auto;gap:4px 14px;padding:12px 16px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li.undone{opacity:.6}
+.cat{font-size:13px;font-weight:600;color:var(--c);padding-top:1px}
+.who{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.subject{font-weight:600;overflow-wrap:anywhere}
+.why{font-size:14px;color:var(--soft)}
+.side{text-align:right;font-size:13px;color:var(--soft);white-space:nowrap}
+.side a{color:var(--accent)}
+.empty{display:block;padding:36px 16px;text-align:center;color:var(--soft)}
+@media (max-width:640px){li{grid-template-columns:18px minmax(0,1fr)}.side{grid-column:2;text-align:left}.body{grid-column:2}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>MailCleaner</h1>
+  <div class="actions">
+    <button id="simulare">Simulează</button>
+    <button id="ordine" class="main">Fă ordine acum</button>
+    <button id="ordine_tot">Sortează tot Inboxul</button>
+    <button id="spam">Verifică Spam</button>
+    <button id="stop" hidden>Oprește</button>
+    <button id="anulare">Anulează ultima rulare</button>
+  </div>
+</header>
+<div class="accounts" id="accounts"></div>
+<div id="status" role="status"><div id="text">Se încarcă…</div><div id="bar" hidden><i></i></div></div>
+<div class="filters" id="filters"></div>
+<div class="topics" id="topics"></div>
+<div id="help" class="help" hidden></div>
+<div class="tools"><h2 id="title"></h2><input id="search" type="search" placeholder="Caută expeditor sau subiect" aria-label="Caută"></div>
+<label class="all" id="allbox"><input type="checkbox" id="all">Selectează tot ce se vede</label>
+<div class="all" id="morebox" hidden><button class="link" id="more"></button></div>
+<ul id="list"></ul>
+<div class="pick" id="pick" hidden>
+  <strong id="picked"></strong>
+  <select id="move" aria-label="Mută în categoria"><option value="">Mută în…</option></select>
+  <button data-action="spam">E spam</button>
+  <button data-action="cos" class="danger">Șterge (în Coș)</button>
+  <button data-action="scoate_din_cos">Scoate din Coș</button>
+  <button data-action="original">Anulează schimbările</button>
+</div>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const NAMES = {important:"Important", de_citit:"De citit", notificare:"Notificări", newsletter:"Newsletter", de_verificat:"De verificat", spam:"Spam", de_sters:"De șters"};
+const TOPICS = {bani:"Bani și facturi", contracte:"Contracte și acte", conturi:"Conturi și parole", munca:"Muncă și joburi", scoala:"Cursuri și școală", cumparaturi:"Cumpărături și livrări", auto:"Auto și călătorii", casa:"Casă și sănătate", software:"Software și dezvoltare", divertisment:"Jocuri și divertisment", social:"Rețele sociale", personal:"Personal", altele:"Altele"};
+const PLACES = {in_spam:"Găsite în Spam", trashed:"În Coș"};
+const WORK = {simulare:"Simulez", ordine:"Fac ordine", ordine_tot:"Sortez tot Inboxul", spam:"Verific folderul Spam", anulare:"Anulez ultima rulare", actiune:"Modific mailurile", deconectare:"Deconectez contul"};
+const LIMIT = 300;
+const $ = id => document.getElementById(id);
+const selected = new Set();
+let state = null, account = "", filter = "", topic = "", drawn = "", notice = "";
+let rows = [], total = 0, everything = false, asked = 0;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;   // mail text is never treated as HTML
+  return e;
+}
+async function call(path, body) {
+  const r = await fetch("/api/" + path, {method: body ? "POST" : "GET",
+    headers: {"X-Token": TOKEN}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 403) { location.reload(); throw new Error("reload"); }   // the program was restarted
+  return r.json();
+}
+async function send(kind, body) {
+  notice = "";
+  try { const r = await call(kind, body || {}); if (r.error) notice = r.error; } catch (e) { return; }
+  await refresh();
+}
+const simulated = () => state.kind === "simulare" && state.items.length > 0;
+const keyOf = r => r.account + " " + r.message_id;
+const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+const when = at => new Date(at).toLocaleString("ro-RO", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+const inAccount = () => state.items.slice().reverse().filter(r => !account || r.account === account);
+const query = () => ({account, filter, topic, search: $("search").value.trim()});
+
+function fits(r, key) {
+  if (key in PLACES) return r.status === key;
+  if (r.status === "in_spam" || r.status === "trashed") return false;
+  return key ? r.category === key && r.status !== "undone" : true;
+}
+function tally(key, about) {   // counts come from the server; a simulation is counted here
+  if (simulated()) return inAccount().filter(r => fits(r, key)).length;
+  return state.counts.filter(r => (!account || r.account === account) && (!about || r.topic === about)
+    && fits(r, key) && r.status !== "undone").reduce((sum, r) => sum + r.n, 0);
+}
+async function load() {
+  const mine = ++asked;
+  if (simulated()) {
+    const q = $("search").value.trim().toLowerCase();
+    rows = inAccount().filter(r => fits(r, filter) && (!q || (r.sender + " " + r.subject).toLowerCase().includes(q)));
+    total = rows.length; rows = rows.slice(0, LIMIT);
+  } else {
+    const r = await call("mailuri", query());
+    if (mine !== asked || !r.rows) return;   // a newer filter was chosen meanwhile
+    rows = r.rows; total = r.total;
+  }
+  const known = new Set(rows.map(keyOf));
+  for (const k of selected) if (!known.has(k)) selected.delete(k);
+  drawList(); drawPick();
+}
+
+function drawStatus() {
+  const s = state, busy = s.running, found = s.items.length;
+  const errors = s.errors.concat(notice || [], s.login.error || []);
+  let text;
+  if (s.login.active) text = "Alege contul Google în fereastra de browser care s-a deschis. Dacă Google refuză accesul, adresa trebuie adăugată la Test users în Google Cloud.";
+  else if (busy) text = WORK[s.kind] + "… " + (s.progress || (found ? count(found, "mail", "mailuri") + " până acum" : ""));
+  else if (errors.length) text = errors.concat(s.messages).join(" ");
+  else if (!s.accounts.length) text = "Niciun cont conectat. Apasă „Adaugă cont”.";
+  else if (s.kind === "spam") {
+    const good = s.items.filter(r => r.category !== "spam").length;
+    text = !found ? "Nimic nou în folderul Spam." : "Am verificat " + count(found, "mail", "mailuri") + " din Spam. "
+      + (good ? count(good, "nu pare", "nu par") + " spam sigur: le vezi la „Găsite în Spam” și decizi tu. " : "") + s.messages.join(" ");
+  }
+  else if (s.kind) text = (s.kind === "simulare" ? "Simulare terminată, nimic schimbat în Gmail. " : "Gata. ")
+    + (found ? count(found, "mail sortat", "mailuri sortate") + ". " : "") + s.messages.join(" ");
+  else text = s.counts.length ? "Ultima schimbare: " + when(s.counts.map(r => r.last).sort().pop()) + "." : "Încă nu a fost sortat niciun mail. Începe cu o simulare.";
+  $("text").textContent = text;
+  $("status").className = errors.length && !busy && !s.login.active ? "error" : "";
+  $("bar").hidden = !busy && !s.login.active;
+  $("stop").hidden = !busy || !["simulare", "ordine", "ordine_tot", "spam"].includes(s.kind);
+  for (const id of ["simulare", "ordine", "ordine_tot", "spam", "anulare"]) $(id).disabled = busy || !s.accounts.length;
+  for (const e of document.querySelectorAll("#pick button,#pick select,.wipe")) e.disabled = busy;
+}
+
+function drawAccounts() {
+  if (account && !state.accounts.includes(account)) account = "";
+  const chip = (text, value) => {
+    const b = el("button", "", text);
+    b.setAttribute("aria-pressed", account === value);
+    b.onclick = () => { account = value; reset(); };
+    return b;
+  };
+  const add = el("button", "plain", "+ Adaugă cont");
+  add.onclick = () => send("login");
+  const list = state.accounts.map(a => chip(a, a));
+  if (state.accounts.length > 1) list.unshift(chip("Toate conturile", ""));
+  list.push(add);
+  const target = account || (state.accounts.length === 1 ? state.accounts[0] : "");
+  if (target) {
+    const out = el("button", "out", "Deconectează " + (state.accounts.length > 1 ? target : "contul"));
+    out.onclick = () => {
+      if (confirm("Deconectez " + target + "?\n\nSe șterg de pe acest PC conectarea și istoricul contului, deci nu mai poți anula schimbările lui. Mailurile și etichetele rămân în Gmail."))
+        send("deconectare", {account: target});
+    };
+    list.push(out);
+  }
+  $("accounts").replaceChildren(...list);
+}
+
+function drawFilters() {
+  const keys = ["", ...Object.keys(NAMES), ...(simulated() ? [] : Object.keys(PLACES))];
+  if (!keys.includes(filter)) filter = "";
+  $("filters").replaceChildren(...keys.map(key => {
+    const b = el("button"), label = el("span");
+    b.append(el("b", "", tally(key).toLocaleString("ro-RO")));
+    if (key in NAMES) { const d = el("i", "dot"); d.style.setProperty("--c", `var(--${key})`); label.append(d); }
+    label.append(NAMES[key] || PLACES[key] || "Toate");
+    b.append(label);
+    b.setAttribute("aria-pressed", filter === key);
+    b.onclick = () => { filter = key; reset(); };
+    return b;
+  }));
+  const about = Object.keys(TOPICS).map(key => [key, tally(filter, key)]).filter(([key, n]) => n || key === topic);
+  $("topics").hidden = simulated() || !about.length;
+  $("topics").replaceChildren(...about.map(([key, n]) => {
+    const b = el("button", "", TOPICS[key] + " " + n.toLocaleString("ro-RO"));
+    b.setAttribute("aria-pressed", topic === key);
+    b.onclick = () => { topic = topic === key ? "" : key; reset(); };
+    return b;
+  }));
+  $("help").hidden = filter !== "de_sters";
+  $("help").textContent = "Propuneri: reclame și notificări mai vechi de 30 de zile. Facturile, contractele, comenzile, mailurile cu atașamente și datele de logare nu ajung aici. Uită-te peste listă, apoi le poți șterge pe toate odată sau doar pe cele bifate.";
+  const n = tally("de_sters", topic);
+  if (filter === "de_sters" && n && !$("search").value.trim()) {
+    const b = el("button", "wipe", "Șterge-le pe toate (" + n.toLocaleString("ro-RO") + ")");
+    b.disabled = state.running;
+    b.onclick = () => { selected.clear(); everything = true; total = n; act("cos"); };
+    $("help").append(b);
+  }
+}
+function reset() { selected.clear(); everything = false; draw(true); }
+
+function drawRow(r) {
+  const li = el("li", r.status === "undone" ? "undone" : "");
+  li.style.setProperty("--c", `var(--${r.category})`);
+  const box = el("input"), cat = el("div", "cat"), body = el("div", "body"), side = el("div", "side");
+  box.type = "checkbox";
+  box.checked = everything || selected.has(keyOf(r));
+  box.hidden = simulated() || r.status === "gone";
+  box.setAttribute("aria-label", "Selectează: " + r.subject);
+  box.onchange = () => { if (everything) { everything = false; for (const x of selectable()) selected.add(keyOf(x)); } box.checked ? selected.add(keyOf(r)) : selected.delete(keyOf(r)); drawPick(); };
+  const name = NAMES[r.category] || r.category;
+  cat.append(el("i", "dot"), r.status === "in_spam" && r.category !== "spam" ? "Pare: " + name : name);
+  body.append(el("div", "who", r.sender), el("div", "subject", r.subject), el("div", "why", (r.topic ? TOPICS[r.topic] + " · " : "") + r.reason));
+  if (r.protected && !r.reason.startsWith("de păstrat")) body.append(el("div", "why keep", "De păstrat: " + r.protected));
+  if (state.accounts.length > 1 && !account) body.append(el("div", "who", "în " + r.account));
+  const a = el("a", "", "Deschide în Gmail");
+  const place = r.status === "trashed" ? "trash" : r.status === "in_spam" || (r.category === "spam" && r.status === "applied") ? "spam" : "all";
+  a.href = "https://mail.google.com/mail/?authuser=" + encodeURIComponent(r.account) + "#" + place + "/" + encodeURIComponent(r.message_id);
+  a.target = "_blank"; a.rel = "noopener noreferrer";
+  side.append(a);
+  const note = {undone:"Anulat", gone:"Nu mai există", trashed:"În Coș"}[r.status] || (r.sent_ms ? new Date(r.sent_ms).toLocaleDateString("ro-RO", {day:"numeric", month:"short", year:"numeric"}) : r.at ? when(r.at) : "");
+  if (note) side.append(el("div", "", note));
+  li.append(box, cat, body, side);
+  return li;
+}
+function drawList() {
+  $("title").textContent = (simulated() ? "Rezultatul simulării" : "Mailuri") + (filter ? ": " + (NAMES[filter] || PLACES[filter]) : "") + (topic ? " · " + TOPICS[topic] : "");
+  const list = rows.map(drawRow);
+  if (total > rows.length) list.push(el("li", "empty", "Se văd primele " + LIMIT + " din " + total.toLocaleString("ro-RO") + ". Folosește filtrele sau căutarea."));
+  if (!rows.length) list.push(el("li", "empty", filter === "in_spam" && !$("search").value ? "Nimic aici. „Verifică Spam” caută mailuri bune ajunse acolo din greșeală." : "Niciun mail aici."));
+  $("list").replaceChildren(...list);
+  $("allbox").hidden = simulated() || !rows.length;
+}
+const selectable = () => rows.filter(r => r.status !== "gone");
+function chosen() { return everything ? rows : rows.filter(r => selected.has(keyOf(r))); }
+function drawPick() {
+  const picked = simulated() ? [] : chosen(), all = selectable();
+  $("pick").hidden = !picked.length;
+  $("picked").textContent = count(everything ? total : picked.length, "mail selectat", "mailuri selectate");
+  $("all").checked = all.length > 0 && (everything || all.every(r => selected.has(keyOf(r))));
+  $("morebox").hidden = simulated() || total <= rows.length;
+  $("more").textContent = everything ? "Renunță la selecție" : "Selectează toate cele " + total.toLocaleString("ro-RO") + " mailuri din acest filtru";
+  const has = status => picked.some(r => r.status === status);
+  const show = (action, yes) => { $("pick").querySelector(`[data-action=${action}]`).hidden = !yes; };
+  show("cos", picked.some(r => r.status !== "trashed"));
+  show("scoate_din_cos", has("trashed"));
+  show("spam", !everything && picked.some(r => r.category !== "spam" || r.status === "in_spam"));
+  show("original", picked.some(r => r.status !== "undone" && r.status !== "in_spam"));
+  $("move").hidden = everything;
+}
+function draw(force) {
+  const key = JSON.stringify([state.counts, state.items, state.kind, state.accounts]);
+  if (force || key !== drawn) {
+    drawn = key;
+    drawAccounts(); drawFilters();
+    load().catch(() => {});
+  }
+  drawStatus();
+}
+async function act(action) {
+  let picked = chosen();
+  if (action === "cos") picked = picked.filter(r => r.status !== "trashed");
+  if (action === "scoate_din_cos") picked = picked.filter(r => r.status === "trashed");
+  const text = count(everything ? total : picked.length, "mail", "mailuri");
+  const guarded = picked.filter(r => r.protected).length;
+  const care = everything ? "\n\nCele cu facturi, contracte, atașamente sau date de logare sunt sărite." :
+    guarded ? "\n\nATENȚIE: " + count(guarded, "mail pare", "mailuri par") + " de păstrat (factură, contract, atașament sau date de logare)." : "";
+  drawList(); drawPick();
+  if (action === "cos" && !confirm("Mut " + text + " în Coșul Gmail?" + care + "\n\nLe poți scoate de acolo timp de 30 de zile. După aceea, Gmail le șterge definitiv.")) return;
+  if (action === "spam" && picked.length > 1 && !confirm("Mut " + text + " la spam?")) return;
+  if (action === "original" && everything && !confirm("Anulez schimbările la " + text + "?")) return;
+  const body = everything ? {action, all: query(), total} :
+    {action, mails: picked.map(r => ({account: r.account, id: r.message_id}))};
+  selected.clear(); everything = false;
+  await send("actiune", body);
+  draw(true);
+}
+async function refresh() {
+  try { state = await call("state"); draw(); }
+  catch (e) {
+    $("status").className = "error"; $("bar").hidden = true;
+    $("text").textContent = "Programul nu mai răspunde. Pornește din nou Interfata.cmd.";
+  }
+}
+async function loop() { await refresh(); setTimeout(loop, state && (state.running || state.login.active) ? 1000 : 4000); }
+for (const kind of ["simulare", "ordine", "ordine_tot", "spam", "anulare"]) $(kind).onclick = () => {
+  if (kind === "anulare" && !confirm("Anulez schimbările făcute la ultima sortare " + (account ? "din " + account : "din fiecare cont") + "?")) return;
+  if (kind === "ordine_tot" && !confirm("Sortez tot Inboxul " + (account ? "din " + account : "din toate conturile") + "?\n\nPoate dura peste o oră la un Inbox mare și consumă din abonamentul Claude. Reclamele vechi ies din Inbox. Nu se șterge nimic.")) return;
+  topic = ""; everything = false;
+  filter = kind === "spam" ? "in_spam" : ""; selected.clear();
+  send(kind, {account});
+};
+$("stop").onclick = () => send("stop");
+let typing; $("search").oninput = () => { clearTimeout(typing); typing = setTimeout(reset, 250); };
+$("more").onclick = () => { everything = !everything; selected.clear(); drawList(); drawPick(); };
+$("all").onchange = () => { everything = false; for (const r of selectable()) $("all").checked ? selected.add(keyOf(r)) : selected.delete(keyOf(r)); drawList(); drawPick(); };
+for (const key of Object.keys(NAMES)) if (!["spam", "de_verificat", "de_sters"].includes(key)) { const o = el("option", "", NAMES[key]); o.value = key; $("move").append(o); }
+$("move").onchange = () => { const v = $("move").value; $("move").value = ""; if (v) act(v); };
+for (const b of $("pick").querySelectorAll("button")) b.onclick = () => act(b.dataset.action);
+loop();
+</script>
+</body>
+</html>
