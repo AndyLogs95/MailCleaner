@@ -13,6 +13,7 @@ from .cleaner import ACTIONS, TRASH, Cleaner
 from .config import load_config
 from .errors import EXPECTED, explain
 from .gmail import LoginNeeded
+from .store import ANSWERS
 
 PAGE = Path(__file__).with_name("ui.html")
 MAX_ROWS = 300  # shown at once; actions can still cover a whole filter
@@ -142,14 +143,14 @@ class Job:
 
     def answer(self, body: dict) -> None:
         """Save the user's opinion about one mail. Nothing changes in Gmail."""
-        address, important = body["account"], body["important"]
+        address, answer = body["account"], body["answer"]
         if address not in self.accounts.addresses():
             raise ValueError("cont neconectat")
-        if important not in (True, False, None):
+        if answer is not None and answer not in ANSWERS:
             raise ValueError("răspuns necunoscut")
         store = self.accounts.open_store(address)
         try:
-            if not store.answer(str(body["id"]), important):
+            if not store.answer(str(body["id"]), answer):
                 raise ValueError("mail necunoscut")
         finally:
             store.close()

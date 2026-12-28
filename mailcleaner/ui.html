@@ -72,13 +72,12 @@ li.undone{opacity:.6}
 #ask h2{font-size:17px;margin:0}
 #ask p{margin:4px 0 0;font-size:14px;color:var(--soft)}
 #ask ul{margin-top:12px}
-#ask li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#ask li{grid-template-columns:minmax(0,1fr);gap:10px}
 .reply{display:flex;flex-wrap:wrap;gap:8px}
 .reply button{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:550}
 .reply button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on)}
 .preview{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
 #ask a{font-size:13px;color:var(--accent)}
-@media (max-width:640px){#ask li{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -98,7 +97,7 @@ li.undone{opacity:.6}
 <div class="accounts" id="accounts"></div>
 <div id="status" role="status"><div id="text">Se încarcă…</div><div id="bar" hidden><i></i></div></div>
 <section id="ask" aria-labelledby="asktitle" hidden>
-  <h2 id="asktitle">Sunt importante pentru tine?</h2>
+  <h2 id="asktitle">Cât de importante sunt pentru tine?</h2>
   <p>Răspunsurile rămân pe acest PC și nu schimbă nimic în Gmail. Le poți modifica oricând.</p>
   <p id="askcount" role="status"></p>
   <button class="link" id="askshow"></button>
@@ -124,6 +123,7 @@ li.undone{opacity:.6}
 const TOKEN = "__TOKEN__";
 const NAMES = {important:"Important", de_citit:"De citit", notificare:"Notificări", newsletter:"Newsletter", de_verificat:"De verificat", spam:"Spam", de_sters:"De șters"};
 const TOPICS = {bani:"Bani și facturi", contracte:"Contracte și acte", conturi:"Conturi și parole", munca:"Muncă și joburi", scoala:"Cursuri și școală", cumparaturi:"Cumpărături și livrări", auto:"Auto și călătorii", casa:"Casă și sănătate", software:"Software și dezvoltare", divertisment:"Jocuri și divertisment", social:"Rețele sociale", personal:"Personal", altele:"Altele"};
+const ANSWERS = {important:"Important", mai_putin:"Mai puțin important", stiri:"Știri / reclame", neimportant:"Nu e important"};
 const PLACES = {in_spam:"Găsite în Spam", trashed:"În Coș"};
 const WORK = {simulare:"Simulez", ordine:"Fac ordine", ordine_tot:"Sortez tot Inboxul", spam:"Verific folderul Spam", anulare:"Anulez ultima rulare", actiune:"Modific mailurile", deconectare:"Deconectez contul"};
 const LIMIT = 300;
@@ -265,7 +265,7 @@ function drawFilters() {
 }
 function drawAsk() {
   const all = state.questions.filter(q => !account || q.account === account);
-  const left = all.filter(q => q.important === null).length, key = JSON.stringify([all, askOpen]);
+  const left = all.filter(q => q.answer === null).length, key = JSON.stringify([all, askOpen]);
   if (key === asking) return;
   asking = key;
   const open = askOpen ?? left > 0;
@@ -279,14 +279,14 @@ function drawAsk() {
     a.href = "https://mail.google.com/mail/?authuser=" + encodeURIComponent(q.account) + "#all/" + encodeURIComponent(q.message_id);
     a.target = "_blank"; a.rel = "noopener noreferrer";
     body.append(el("div", "who", q.sender), el("div", "subject", q.subject), el("div", "preview", q.preview), a);
-    for (const [text, value] of [["Important", 1], ["Nu e important", 0]]) {
-      const b = el("button", "", text), on = q.important === value;
+    for (const [value, text] of Object.entries(ANSWERS)) {
+      const b = el("button", "", text), on = q.answer === value;
       b.setAttribute("aria-pressed", on);
       b.setAttribute("aria-label", text + ": " + q.subject);
       b.dataset.key = keyOf(q) + value;
       b.onclick = async () => {   // pressing the chosen answer again takes it back
         askOpen = true;           // keep the list in place after the last answer
-        await send("raspuns", {account: q.account, id: q.message_id, important: on ? null : !!value});
+        await send("raspuns", {account: q.account, id: q.message_id, answer: on ? null : value});
         document.querySelector(`#asklist [data-key="${CSS.escape(b.dataset.key)}"]`)?.focus();
       };
       reply.append(b);

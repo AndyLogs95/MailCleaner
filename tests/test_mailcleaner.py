@@ -849,25 +849,25 @@ def test_user_answers_are_saved_and_change_nothing_in_gmail(ui, tmp_path):
     store.add_question(Mail(id="1", sender="Ana <a@b.de>", subject="<b>Factura</b>"), "Bună ziua")
 
     def questions():
-        return [(q["account"], q["message_id"], q["important"])
+        return [(q["account"], q["message_id"], q["answer"])
                 for q in json.loads(call("GET", "/api/state", **auth)[1])["questions"]]
     assert questions() == [(ME, "1", None)]
-    for answer, saved in ((True, 1), (False, 0), (None, None), (True, 1)):
-        body = {"account": ME, "id": "1", "important": answer}
+    for answer in ("important", "mai_putin", "stiri", "neimportant", None, "important"):
+        body = {"account": ME, "id": "1", "answer": answer}
         assert call("POST", "/api/raspuns", body, **auth)[0] == 200
-        assert questions() == [(ME, "1", saved)]
+        assert questions() == [(ME, "1", answer)]
     store.add_question(Mail(id="1"), "")  # asking again keeps the answer
     store.close()
-    assert questions() == [(ME, "1", 1)] and not service.modified
+    assert questions() == [(ME, "1", "important")] and not service.modified
 
 
 @pytest.mark.parametrize("wrong", [
-    {"id": "nu-am-intrebat"}, {"account": "altul@gmail.com"}, {"important": "da"}, {"important": 7}])
+    {"id": "nu-am-intrebat"}, {"account": "altul@gmail.com"}, {"answer": "da"}, {"answer": 7}])
 def test_wrong_answers_are_refused(ui, tmp_path, wrong):
     call, token, _, _ = ui
     store = Store(tmp_path / f"{ME}.db")
     store.add_question(Mail(id="1"), "")
     store.close()
-    body = {"account": ME, "id": "1", "important": True} | wrong
+    body = {"account": ME, "id": "1", "answer": "important"} | wrong
     assert call("POST", "/api/raspuns", body, **{"X-Token": token})[0] == 400
     assert call("POST", "/api/raspuns", body)[0] == 403
