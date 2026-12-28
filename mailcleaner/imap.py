@@ -278,7 +278,9 @@ class ImapGmail:
         rows.sort(key=lambda r: int(r[b"UID"]), reverse=True)
         result = []
         for row in rows:
-            raw = b"".join(v for k, v in row.items() if k.startswith(b"BODY[") and isinstance(v, bytes))
+            # "BODY[HEADER..." sorts before "BODY[TEXT]"; Gmail may send the text first.
+            raw = b"".join(row[k] for k in sorted(row) if k.startswith(b"BODY[")
+                           and isinstance(row[k], bytes))
             sent = imaplib.Internaldate2tuple(b'INTERNALDATE "' + row[b"INTERNALDATE"] + b'"')
             result.append(to_message(self._id(row), raw, self._labels(folder, row),
                                      int(time.mktime(sent) * 1000) if sent else 0))

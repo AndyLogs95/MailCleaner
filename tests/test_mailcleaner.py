@@ -951,8 +951,8 @@ class FakeImap:
                 if "HEADER" in args[1]:
                     top, _, text = RAW.partition(b"\r\n\r\n")
                     top += b"\r\n\r\n"
-                    data += [(f"{head} BODY[HEADER.FIELDS (FROM SUBJECT)] {{{len(top)}}}".encode(), top),
-                             (f" BODY[TEXT]<0> {{{len(text)}}}".encode(), text), b")"]
+                    data += [(f"{head} BODY[TEXT]<0> {{{len(text)}}}".encode(), text),  # Gmail's order
+                             (f" BODY[HEADER.FIELDS (FROM SUBJECT)] {{{len(top)}}}".encode(), top), b")"]
                 else:
                     data += [(f"{head} BODY[]<0> {{{len(RAW)}}}".encode(), RAW), b")"]
             return "OK", data or [None]
