@@ -76,7 +76,8 @@ Begin with **Simulează** (dry run).
 An app password gives access to the whole mailbox. Windows keeps it encrypted in Credential Manager
 and the program sends it only to Google. You can remove it at any time on the same Google page.
 
-> This way of connecting is new and has only been tested with a simulated Gmail so far.
+> This way of connecting is new. On a real mailbox, reading works, and one mail was labelled, moved to
+> Trash and Spam and restored exactly. Sorting a whole inbox this way is not tested yet.
 
 <details>
 <summary>Work or school account, or Advanced Protection: use Google Cloud instead</summary>

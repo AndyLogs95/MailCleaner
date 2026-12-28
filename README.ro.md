@@ -75,7 +75,8 @@ Pentru alt model, schimbă `model_local` în `config.toml`.
 Parola de aplicație dă acces la tot contul de mail. Windows o păstrează criptată în Credential Manager,
 iar programul o trimite doar la Google. O poți anula oricând din aceeași pagină Google.
 
-> Conectarea aceasta e nouă și deocamdată a fost testată doar cu un Gmail simulat.
+> Conectarea aceasta e nouă. Pe un cont real, citirea merge, iar un mail a fost etichetat, mutat în Coș
+> și în Spam și readus exact cum era. Sortarea unui Inbox întreg pe calea asta nu e încă testată.
 
 <details>
 <summary>Cont de firmă sau școală ori Protecție avansată: folosește Google Cloud</summary>
