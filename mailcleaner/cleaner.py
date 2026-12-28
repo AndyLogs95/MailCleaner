@@ -51,7 +51,7 @@ class Cleaner:
         self.on_decision, self.should_stop = on_decision, should_stop
 
     def decide(self, mail: Mail, own_address: str) -> Decision:
-        decision = apply_rules(mail, self.config)
+        decision = apply_rules(mail, self.config, self.store.answers())
         if decision:
             return decision
         verdict = self.store.get_verdict(mail.id)

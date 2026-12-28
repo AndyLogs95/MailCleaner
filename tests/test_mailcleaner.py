@@ -20,7 +20,7 @@ from mailcleaner.config import ROOT, Config, load_config
 from mailcleaner.gmail import Gmail, LoginNeeded
 from mailcleaner.local_ai import LocalClassifier
 from mailcleaner.mail import Mail, parse_message
-from mailcleaner.rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SPAM, Decision, apply_rules, matches, raise_important
+from mailcleaner.rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SPAM, Decision, apply_rules, learn, matches, raise_important
 from mailcleaner.store import Store
 
 ME = "eu@gmail.com"
@@ -1098,3 +1098,46 @@ def test_interface_login_never_returns_the_password(ui):
     assert seen == [(ME, "secret-secret")] and "secret-secret" not in json.dumps(state)
     assert call("POST", "/api/login", {"address": ME}, **auth)[0] == 400
     assert call("POST", "/api/login", {"address": 5, "password": "x"}, **auth)[0] == 400
+
+
+# --- learning from the user's answers ---
+
+def from_shop(subject, dmarc="pass", address="info@shop.de"):
+    return Mail(id="1", address=address, subject=subject, dmarc=dmarc)
+
+
+def test_an_answer_covers_similar_mails_of_the_same_sender():
+    answers = [("info@shop.de", "Comanda 123 a fost expediată", "important"),
+               ("info@shop.de", "Reduceri de iarnă", "stiri")]
+    assert learn(from_shop("Comanda 98765 a fost expediată"), answers).category == IMPORTANT
+    assert learn(from_shop("Reduceri de iarnă!"), answers).category == NEWSLETTER
+    assert learn(from_shop("Program nou de lucru"), answers) is None  # the answers disagree
+    assert learn(from_shop("Reduceri de iarnă", dmarc="fail"), answers) is None
+    assert learn(from_shop("Reduceri de iarnă", address="x@altul.de"), answers) is None
+
+
+def test_two_agreeing_answers_settle_a_sender_but_alerts_still_count():
+    one = [("info@shop.de", "Reduceri de iarnă", "stiri")]
+    two = [*one, ("info@shop.de", "Colecția nouă", "stiri")]
+    assert learn(from_shop("Ne mutăm sediul"), one) is None
+    assert learn(from_shop("Ne mutăm sediul"), two).category == NEWSLETTER
+    assert learn(from_shop("Security alert"), two).category == IMPORTANT
+
+
+def test_answers_are_used_when_sorting():
+    store = Store(":memory:")
+    store.add_question(Mail(id="q", sender="X <x@firma.de>", subject="Raport 1"), "")
+    store.answer("q", "important")
+    claude = FakeClaude("newsletter")
+    service = FakeService(message("1", subject="Raport 2"), message("2", subject="Altceva cu totul"))
+    assert cleaner(service, claude, store).run(apply=True) == {IMPORTANT: 1, NEWSLETTER: 1}
+    assert claude.seen == ["2"]  # the AI is not asked about what the user settled
+
+
+def test_answers_keep_old_mails_from_being_proposed_for_deletion(monkeypatch):
+    service = FakeService(old_mail("1", subject="Raport 7", age_days=400), old_mail("2", subject="Raport 8", age_days=400))
+    s = sorter(monkeypatch, service)
+    s.store.add_question(parse_message(service.mails["1"]), "")
+    s.store.answer("1", "important")
+    s.run(apply=True)
+    assert all(LABELS[IMPORTANT] in in_order(service, i) for i in "12")

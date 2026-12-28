@@ -1,6 +1,9 @@
 """Local rules: free, and nothing leaves the PC. Unclear mails return None."""
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+
+from difflib import SequenceMatcher
 
 from .config import Config
 from .mail import Mail
@@ -61,17 +64,51 @@ def matches(address: str, entries: tuple[str, ...]) -> bool:
                for e in entries)
 
 
-def apply_rules(mail: Mail, config: Config) -> Decision | None:
+def apply_rules(mail: Mail, config: Config, answers=()) -> Decision | None:
     if matches(mail.address, config.always_spam):
         return Decision(SPAM, "expeditor din lista mereu_spam", "regulă")
     # A failed DMARC check means the sender address may be forged.
     if mail.dmarc != "fail" and matches(mail.address, config.important):
         return Decision(IMPORTANT, "expeditor din lista mereu_important", "regulă")
+    if learned := learn(mail, answers):
+        return learned
     if mail.dmarc == "pass" and not SENSITIVE.search(mail.subject):
         if "CATEGORY_PROMOTIONS" in mail.labels and mail.has_unsubscribe:
             return Decision(NEWSLETTER, "promoție cu link de dezabonare", "regulă")
         if "CATEGORY_SOCIAL" in mail.labels:
             return Decision(NOTIFICATION, "notificare de la o rețea socială", "regulă")
+    return None
+
+
+# What an answer of the user in the interface means for sorting.
+ANSWER_CATEGORY = {"important": IMPORTANT, "mai_putin": READ, "stiri": NEWSLETTER,
+                   "neimportant": NOTIFICATION}
+SAME_KIND = 0.75  # how alike two subjects must be
+ENOUGH_ANSWERS = 2  # agreeing answers that settle a sender
+
+
+def _kind(subject: str) -> str:
+    """The subject without what changes from mail to mail."""
+    return " ".join(re.sub(r"\d+", "0", subject.casefold()).split())
+
+
+def learn(mail: Mail, answers: Sequence[tuple[str, str, str]]) -> Decision | None:
+    """Follow the user's answers (address, subject, answer) for mails like this one."""
+    if mail.dmarc != "pass":  # the sender may be forged
+        return None
+    same_sender = [(subject, answer) for address, subject, answer in answers
+                   if address == mail.address]
+    if not same_sender:
+        return None
+    kind = _kind(mail.subject)
+    likeness, answer = max((SequenceMatcher(None, kind, _kind(subject)).ratio(), answer)
+                           for subject, answer in same_sender)
+    if likeness >= SAME_KIND:
+        return Decision(ANSWER_CATEGORY[answer], "ai răspuns așa la un mail asemănător", "tu")
+    if len(same_sender) >= ENOUGH_ANSWERS and len({a for _, a in same_sender}) == 1:
+        # Still raise a security alert or a bill from a sender that is otherwise unimportant.
+        return raise_important(mail, Decision(
+            ANSWER_CATEGORY[answer], "ai răspuns așa la mailurile acestui expeditor", "tu"))
     return None
 
 

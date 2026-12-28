@@ -3,6 +3,7 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime
+from email.utils import parseaddr
 from pathlib import Path
 
 from .classifier import Verdict
@@ -130,6 +131,11 @@ class Store:
 
     def questions(self) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM opinions ORDER BY rowid").fetchall()
+
+    def answers(self) -> list[tuple[str, str, str]]:
+        """(address, subject, answer) for every mail the user has judged."""
+        return [(parseaddr(r["sender"])[1].lower(), r["subject"], r["answer"])
+                for r in self.db.execute("SELECT * FROM opinions WHERE answer IS NOT NULL")]
 
     def answer(self, message_id: str, answer: str | None) -> bool:
         """Save what the user says. False if this mail was never asked about."""

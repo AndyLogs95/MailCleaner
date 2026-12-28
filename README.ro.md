@@ -18,6 +18,7 @@ subiecte cu un model AI care rulează local. Gratuit și open source.
 - Sortează mailurile noi sau tot Inboxul, chiar și cu zeci de mii de mailuri.
 - Propune ce poți șterge: reclame și notificări mai vechi de 30 de zile.
 - Caută mailuri bune ajunse din greșeală în Spam.
+- Ține cont de ce ai răspuns că e important când sortează mailuri asemănătoare.
 - Lucrează cu mai multe conturi și poate anula tot ce a schimbat.
 
 ## Reguli de siguranță

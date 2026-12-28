@@ -19,6 +19,7 @@ topic. Free and open source.
 - Sorts new mail or the whole inbox, even with tens of thousands of messages.
 - Suggests what to delete: ads and notifications older than 30 days.
 - Looks for good mail that landed in Spam by mistake.
+- Follows your answers about what is important when it sorts similar mail.
 - Handles several accounts and can undo everything it changed.
 
 ## Safety rules

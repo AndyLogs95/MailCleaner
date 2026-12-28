@@ -16,7 +16,7 @@ from . import index
 from .classifier import ClassifyError, FatalClassifyError
 from .cleaner import DELETE, LABELS, TOPICS
 from .mail import Mail
-from .rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SENSITIVE, SPAM, Decision, matches, raise_important
+from .rules import IMPORTANT, NEWSLETTER, NOTIFICATION, REVIEW, SENSITIVE, SPAM, Decision, learn, matches, raise_important
 
 INBOX_QUERY = "in:inbox"
 OLD_DAYS = 30
@@ -191,7 +191,7 @@ class BulkSorter:
 
     # --- deciding ---
 
-    def decide(self, unit: Unit, row, verdict, now: datetime) -> tuple[Decision, str, bool]:
+    def decide(self, unit: Unit, row, verdict, now: datetime, answers=()) -> tuple[Decision, str, bool]:
         """Return (decision, topic, leaves the inbox) for one mail."""
         if verdict is None:
             return Decision(REVIEW, "fără răspuns de la AI", "claude"), "altele", False
@@ -200,11 +200,13 @@ class BulkSorter:
         personal = unit.key == row["message_id"]
         if unit.dmarc != "fail" and matches(row["address"], self.config.important):
             return Decision(IMPORTANT, "expeditor din lista mereu_important", "regulă"), topic, False
+        mail = Mail(id=row["message_id"], address=row["address"], subject=row["subject"],
+                    dmarc=row["dmarc"], labels=frozenset(json.loads(row["labels"])))
+        if learned := learn(mail, answers):
+            return learned, topic, old and learned.category == NEWSLETTER and not unit.protected
         if category == SPAM:  # a group verdict is never enough to move a mail to Spam
             return Decision(REVIEW, "pare spam", "claude"), topic, False
         if not old:  # an old alert or appointment no longer needs attention
-            mail = Mail(id=row["message_id"], subject=row["subject"], dmarc=row["dmarc"],
-                        labels=frozenset(json.loads(row["labels"])))
             raised = raise_important(mail, Decision(category, "sortat după expeditor", "AI"))
             if raised.source == "regulă":
                 return raised, topic, False
@@ -219,10 +221,10 @@ class BulkSorter:
 
     def plan(self, units: list[Unit]) -> list[tuple]:
         verdicts = {r["unit"]: r for r in self.store.db.execute("SELECT * FROM bulk_verdicts")}
-        now, result = datetime.now(), []
+        now, result, answers = datetime.now(), [], self.store.answers()
         for unit in units:
             for row in unit.rows:
-                result.append((row, *self.decide(unit, row, verdicts.get(unit.key), now)))
+                result.append((row, *self.decide(unit, row, verdicts.get(unit.key), now, answers)))
         return result
 
     # --- writing ---
