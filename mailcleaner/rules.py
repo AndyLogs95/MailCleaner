@@ -25,6 +25,16 @@ CLEARLY_IMPORTANT = [(reason, re.compile(words, re.I)) for reason, words in (
      r"|(password|passwort|parola)\b.{0,30}(changed|reset|geändert|zurückgesetzt|schimbat|resetat)"
      r"|(account|konto|cont\w*)\b.{0,30}(recovered|wiederhergestellt|recuperat)"
      r"|schutz ihrer (persönlichen )?daten"),
+    ("acces nou la cont",
+     r"\b(ssh|gpg|deploy|public|api|access|security)[ -]?(key|token)s?\b.{0,40}"
+     r"\b(added|created|generated|regenerated)\b"
+     r"|\b(oauth|third-party) app(lication)?\b.{0,40}\b(added|authorized|connected)\b"
+     r"|\bpasskey\b.{0,40}\b(added|created)\b"
+     r"|\b(new|neuer|neues) (ssh key|api[ -]key|access token|passkey|zugriffstoken)\b"
+     r"|\b(ssh|api)-(schlüssel|key)\b.{0,40}\b(hinzugefügt|erstellt)\b"
+     r"|\b(passkey|zugriffstoken)\b.{0,40}\b(hinzugefügt|erstellt)\b"
+     r"|\b(cheie|cheia) (ssh|api|de acces)\b.{0,40}\b(adăugată|creată|generată)"
+     r"|\btoken\w* de acces\b.{0,40}\b(creat|generat|adăugat)"),
     ("plată sau factură",
      r"\bfactur[aăi]\b|(?<!auf )\brechnung\b|\binvoice\b|mahnung|zahlungserinnerung|zahlungsaufforderung"
      r"|(payment|zahlung|plata)\b.{0,20}(failed|declined|due|overdue|fehlgeschlagen|fällig|eșuat|respins)"

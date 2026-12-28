@@ -9,8 +9,8 @@ subiecte cu un model AI care rulează local. Gratuit și open source.
 > Un installer și o conectare mai simplă sunt în lucru.
 >
 > **Limită cunoscută:** pe 136 de mailuri ale unei singure persoane, modelul local implicit și regulile
-> din program au găsit 44 din cele 58 marcate importante de Claude. Fără alertele Google repetate au fost
-> 14 din 28. Deocamdată nu te baza doar pe el ca să observi ce e important.
+> din program au găsit 50 din cele 58 marcate importante de Claude. Fără alertele Google repetate au fost
+> 20 din 28. Unele reguli au fost scrise după aceste mailuri, deci la tine poate fi mai puțin. Deocamdată nu te baza doar pe el ca să observi ce e important.
 
 ## Ce face
 

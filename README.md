@@ -9,8 +9,9 @@ topic. Free and open source.
 > Romanian for now. An installer, simpler sign-in, English and German are planned.
 >
 > **Known limit:** on 136 mails from one mailbox owner, the default local model together with the
-> built-in rules found 44 of the 58 mails that Claude marked as important. Without repeated Google
-> alerts it was 14 of 28. Do not rely on it alone to notice important mail yet.
+> built-in rules found 50 of the 58 mails that Claude marked as important. Without repeated Google
+> alerts it was 20 of 28. Some rules were written after
+> looking at these mails, so expect less on yours. Do not rely on it alone to notice important mail yet.
 
 ## What it does
 

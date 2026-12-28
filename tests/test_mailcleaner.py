@@ -800,6 +800,11 @@ def test_published_settings_use_the_local_ai(tmp_path):
     "Dein Passwort wurde geändert", "Contul tău a fost recuperat", "Informare privind un incident de securitate",
     "Factura 123 a fost generată", "Ihre Rechnung Nr. 5", "Zahlungserinnerung", "Payment failed",
     "Abonamentul se încheie mâine", "Ihr Konto wird in 7 Tagen gelöscht", "Your account will be deleted",
+    "[GitHub] A new SSH authentication public key was added to your account",
+    "[GitHub] A third-party OAuth application has been added to your account",
+    "[GitHub] A fine-grained personal access token has been regenerated for your account",
+    "Your API key was created", "Passkey added to your account", "Ein SSH-Schlüssel wurde hinzugefügt",
+    "Neuer API-Key erstellt", "O cheie SSH a fost adăugată", "Un token de acces a fost creat",
     "Kündigung Ihres Vertrags", "Ihr Termin am Montag", "Confirmare programare",
 ])
 def test_clearly_important_mail_is_raised(subject):
@@ -809,7 +814,9 @@ def test_clearly_important_mail_is_raised(subject):
 
 @pytest.mark.parametrize("subject", [
     "Kauf auf Rechnung: 20 % Rabatt", "Your parcel is on its way", "Neue Schuhe für dich",
-    "5 joburi noi", "Contacte noi în rețeaua ta", "Determinare și curaj", "Willkommen bei uns",
+    "5 joburi noi", "Contacte noi în rețeaua ta", "Determinare și curaj",
+    "Key features added this month", "New app added to our store", "Token sale: get created coins",
+    "[repo] Add API key docs (PR #5)", "Willkommen bei uns",
 ])
 def test_ordinary_mail_is_not_raised(subject):
     decision = Decision(NEWSLETTER, "m", "claude")
