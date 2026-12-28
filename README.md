@@ -7,6 +7,9 @@ topic. Free and open source.
 
 > **Work in progress.** Runs on Windows from source. The interface and the Gmail labels are in
 > Romanian for now. An installer, simpler sign-in, English and German are planned.
+>
+> **Known limit:** in a small test, the default local model recognised only about 6 in 10 of the
+> mails that Claude marked as important. Do not rely on it alone to notice important mail yet.
 
 ## What it does
 

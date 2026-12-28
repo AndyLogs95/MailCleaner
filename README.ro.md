@@ -7,6 +7,9 @@ subiecte cu un model AI care rulează local. Gratuit și open source.
 
 > **Versiune de lucru.** Merge pe Windows, din codul sursă. Interfața e în română.
 > Un installer și o conectare mai simplă sunt în lucru.
+>
+> **Limită cunoscută:** într-un test mic, modelul local implicit a recunoscut doar cam 6 din 10
+> mailuri marcate importante de Claude. Deocamdată nu te baza doar pe el ca să observi ce e important.
 
 ## Ce face
 
