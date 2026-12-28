@@ -838,3 +838,36 @@ def test_bulk_raises_only_recent_mails(monkeypatch):
     sorter(monkeypatch, service).run(apply=True)
     assert LABELS[IMPORTANT] in in_order(service, "nou")
     assert LABELS[IMPORTANT] not in in_order(service, "vechi")
+
+
+# --- the user says what is important ---
+
+def test_user_answers_are_saved_and_change_nothing_in_gmail(ui, tmp_path):
+    call, token, service, _ = ui
+    auth = {"X-Token": token}
+    store = Store(tmp_path / f"{ME}.db")
+    store.add_question(Mail(id="1", sender="Ana <a@b.de>", subject="<b>Factura</b>"), "Bună ziua")
+
+    def questions():
+        return [(q["account"], q["message_id"], q["important"])
+                for q in json.loads(call("GET", "/api/state", **auth)[1])["questions"]]
+    assert questions() == [(ME, "1", None)]
+    for answer, saved in ((True, 1), (False, 0), (None, None), (True, 1)):
+        body = {"account": ME, "id": "1", "important": answer}
+        assert call("POST", "/api/raspuns", body, **auth)[0] == 200
+        assert questions() == [(ME, "1", saved)]
+    store.add_question(Mail(id="1"), "")  # asking again keeps the answer
+    store.close()
+    assert questions() == [(ME, "1", 1)] and not service.modified
+
+
+@pytest.mark.parametrize("wrong", [
+    {"id": "nu-am-intrebat"}, {"account": "altul@gmail.com"}, {"important": "da"}, {"important": 7}])
+def test_wrong_answers_are_refused(ui, tmp_path, wrong):
+    call, token, _, _ = ui
+    store = Store(tmp_path / f"{ME}.db")
+    store.add_question(Mail(id="1"), "")
+    store.close()
+    body = {"account": ME, "id": "1", "important": True} | wrong
+    assert call("POST", "/api/raspuns", body, **{"X-Token": token})[0] == 400
+    assert call("POST", "/api/raspuns", body)[0] == 403

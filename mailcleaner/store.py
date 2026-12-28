@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS protected (  -- never proposed for deletion
 CREATE TABLE IF NOT EXISTS bulk_verdicts (
     unit TEXT PRIMARY KEY, address TEXT, category TEXT, topic TEXT, keep INTEGER);
 CREATE TABLE IF NOT EXISTS topics (message_id TEXT PRIMARY KEY, topic TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS questions (  -- the user says whether these are important
+    message_id TEXT PRIMARY KEY, sender TEXT, subject TEXT, preview TEXT,
+    important INTEGER);  -- 1, 0, or NULL while there is no answer
 """
 # One list of everything the interface can show.
 SHOWN = """
@@ -108,6 +111,20 @@ class Store:
     def set_topics(self, items: list[tuple[str, str]]) -> None:
         with self.db:
             self.db.executemany("INSERT OR REPLACE INTO topics VALUES (?,?)", items)
+
+    def add_question(self, mail: Mail, preview: str) -> None:
+        with self.db:  # an answer that was already given stays
+            self.db.execute("INSERT OR IGNORE INTO questions VALUES (?,?,?,?,NULL)",
+                            (mail.id, mail.sender, mail.subject, preview))
+
+    def questions(self) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM questions ORDER BY rowid").fetchall()
+
+    def answer(self, message_id: str, important: bool | None) -> bool:
+        """Save what the user says. False if this mail was never asked about."""
+        with self.db:
+            return self.db.execute("UPDATE questions SET important=? WHERE message_id=?",
+                                   (important, message_id)).rowcount == 1
 
     def summary(self) -> list[sqlite3.Row]:
         return self.db.execute(f"SELECT status, category, topic, COUNT(*) AS n, MAX(at) AS last"

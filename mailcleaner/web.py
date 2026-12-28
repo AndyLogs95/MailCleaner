@@ -127,17 +127,32 @@ class Job:
 
     def state(self) -> dict:
         running = self.running  # read before the rows, so "finished" means complete rows
-        connected, counts = self.accounts.addresses(), []
+        connected, counts, questions = self.accounts.addresses(), [], []
         for address in connected:
             store = self.accounts.open_store(address)
             try:
                 counts += [dict(r) | {"account": address} for r in store.summary()]
+                questions += [dict(r) | {"account": address} for r in store.questions()]
             finally:
                 store.close()
         return {"running": running, "kind": self.kind, "items": list(self.items),
                 "progress": self.progress, "messages": list(self.messages),
                 "errors": list(self.errors), "accounts": connected,
-                "login": dict(self.login), "counts": counts}
+                "login": dict(self.login), "counts": counts, "questions": questions}
+
+    def answer(self, body: dict) -> None:
+        """Save the user's opinion about one mail. Nothing changes in Gmail."""
+        address, important = body["account"], body["important"]
+        if address not in self.accounts.addresses():
+            raise ValueError("cont neconectat")
+        if important not in (True, False, None):
+            raise ValueError("răspuns necunoscut")
+        store = self.accounts.open_store(address)
+        try:
+            if not store.answer(str(body["id"]), important):
+                raise ValueError("mail necunoscut")
+        finally:
+            store.close()
 
     def find(self, body: dict) -> list[dict]:
         """All mails that match the filters of the interface."""
@@ -222,6 +237,9 @@ def make_server(port: int, job: Job) -> ThreadingHTTPServer:
                 return {"ok": True}, 200
             if kind == "login":
                 job.start_login()
+                return {"ok": True}, 200
+            if kind == "raspuns":
+                job.answer(body)
                 return {"ok": True}, 200
             if kind == "mailuri":
                 rows = job.find(body)

@@ -68,6 +68,17 @@ li.undone{opacity:.6}
 .side a{color:var(--accent)}
 .empty{display:block;padding:36px 16px;text-align:center;color:var(--soft)}
 @media (max-width:640px){li{grid-template-columns:18px minmax(0,1fr)}.side{grid-column:2;text-align:left}.body{grid-column:2}}
+#ask{margin:0 0 20px;padding:16px;border:1px solid var(--accent);border-radius:12px;background:var(--card)}
+#ask h2{font-size:17px;margin:0}
+#ask p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+#ask ul{margin-top:12px}
+#ask li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.reply{display:flex;flex-wrap:wrap;gap:8px}
+.reply button{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:550}
+.reply button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.preview{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+#ask a{font-size:13px;color:var(--accent)}
+@media (max-width:640px){#ask li{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -86,6 +97,13 @@ li.undone{opacity:.6}
 </header>
 <div class="accounts" id="accounts"></div>
 <div id="status" role="status"><div id="text">Se încarcă…</div><div id="bar" hidden><i></i></div></div>
+<section id="ask" aria-labelledby="asktitle" hidden>
+  <h2 id="asktitle">Sunt importante pentru tine?</h2>
+  <p>Răspunsurile rămân pe acest PC și nu schimbă nimic în Gmail. Le poți modifica oricând.</p>
+  <p id="askcount" role="status"></p>
+  <button class="link" id="askshow"></button>
+  <ul id="asklist"></ul>
+</section>
 <div class="filters" id="filters"></div>
 <div class="topics" id="topics"></div>
 <div id="help" class="help" hidden></div>
@@ -112,6 +130,7 @@ const LIMIT = 300;
 const $ = id => document.getElementById(id);
 const selected = new Set();
 let state = null, account = "", filter = "", topic = "", drawn = "", notice = "";
+let asking = "", askOpen = null;   // the questions on screen; whether the list is open
 let rows = [], total = 0, everything = false, asked = 0;
 
 function el(tag, cls, text) {
@@ -244,6 +263,38 @@ function drawFilters() {
     $("help").append(b);
   }
 }
+function drawAsk() {
+  const all = state.questions.filter(q => !account || q.account === account);
+  const left = all.filter(q => q.important === null).length, key = JSON.stringify([all, askOpen]);
+  if (key === asking) return;
+  asking = key;
+  const open = askOpen ?? left > 0;
+  $("ask").hidden = !all.length;
+  $("askcount").textContent = left ? "Mai ai " + count(left, "mail", "mailuri") + " din " + all.length + "." : "Gata, ai răspuns la toate cele " + all.length + ". Mulțumesc!";
+  $("askshow").textContent = open ? "Ascunde lista" : "Arată lista";
+  $("askshow").onclick = () => { askOpen = !open; drawAsk(); };
+  $("asklist").hidden = !open;
+  $("asklist").replaceChildren(...all.map(q => {
+    const li = el("li"), body = el("div"), reply = el("div", "reply"), a = el("a", "", "Deschide în Gmail");
+    a.href = "https://mail.google.com/mail/?authuser=" + encodeURIComponent(q.account) + "#all/" + encodeURIComponent(q.message_id);
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    body.append(el("div", "who", q.sender), el("div", "subject", q.subject), el("div", "preview", q.preview), a);
+    for (const [text, value] of [["Important", 1], ["Nu e important", 0]]) {
+      const b = el("button", "", text), on = q.important === value;
+      b.setAttribute("aria-pressed", on);
+      b.setAttribute("aria-label", text + ": " + q.subject);
+      b.dataset.key = keyOf(q) + value;
+      b.onclick = async () => {   // pressing the chosen answer again takes it back
+        askOpen = true;           // keep the list in place after the last answer
+        await send("raspuns", {account: q.account, id: q.message_id, important: on ? null : !!value});
+        document.querySelector(`#asklist [data-key="${CSS.escape(b.dataset.key)}"]`)?.focus();
+      };
+      reply.append(b);
+    }
+    li.append(body, reply);
+    return li;
+  }));
+}
 function reset() { selected.clear(); everything = false; draw(true); }
 
 function drawRow(r) {
@@ -302,6 +353,7 @@ function draw(force) {
     drawAccounts(); drawFilters();
     load().catch(() => {});
   }
+  drawAsk();
   drawStatus();
 }
 async function act(action) {
