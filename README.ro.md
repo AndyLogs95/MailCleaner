@@ -8,8 +8,9 @@ subiecte cu un model AI care rulează local. Gratuit și open source.
 > **Versiune de lucru.** Merge pe Windows, din codul sursă. Interfața e în română.
 > Un installer și o conectare mai simplă sunt în lucru.
 >
-> **Limită cunoscută:** într-un test mic, modelul local implicit a recunoscut doar cam 6 din 10
-> mailuri marcate importante de Claude. Deocamdată nu te baza doar pe el ca să observi ce e important.
+> **Limită cunoscută:** pe 136 de mailuri ale unei singure persoane, modelul local implicit și regulile
+> din program au găsit 44 din cele 58 marcate importante de Claude. Fără alertele Google repetate au fost
+> 14 din 28. Deocamdată nu te baza doar pe el ca să observi ce e important.
 
 ## Ce face
 
@@ -24,6 +25,7 @@ subiecte cu un model AI care rulează local. Gratuit și open source.
 - **Nu șterge nimic definitiv.** Mută în Coș doar ce ceri tu, iar Gmail păstrează Coșul 30 de zile.
 - **Nu propune la șters** facturi, contracte, comenzi, mailuri cu atașamente sau cu date de logare.
   Le caută după cuvinte în tot textul, deci verifică totuși lista înainte să ștergi.
+- **Modelul local nu mută nimic în Spam.** Ce i se pare suspect primește `Ordine/5 De verificat` și decizi tu.
 - **Simularea** îți arată rezultatul fără să schimbe ceva.
 
 ## Ce pleacă de pe PC

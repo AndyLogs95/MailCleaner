@@ -760,7 +760,8 @@ def local(answer=None, error=None, model="qwen2.5:7b"):
 
 def test_local_ai_asks_only_this_pc():
     ai, seen = local('{"motiv": "m", "categorie": "spam", "sigur": true}')
-    assert ai.classify(Mail(id="1", body="x" * 9000)).categorie == "spam"
+    verdict = ai.classify(Mail(id="1", body="x" * 9000))
+    assert verdict.categorie == "spam" and not verdict.sigur  # never straight to Spam
     assert seen[0].full_url.startswith("http://127.0.0.1:")
     body = json.loads(seen[0].data)
     assert body["format"]["properties"]["categorie"]["enum"] and len(body["messages"][1]["content"]) < 3500

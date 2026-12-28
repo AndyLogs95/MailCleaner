@@ -8,8 +8,9 @@ topic. Free and open source.
 > **Work in progress.** Runs on Windows from source. The interface and the Gmail labels are in
 > Romanian for now. An installer, simpler sign-in, English and German are planned.
 >
-> **Known limit:** in a small test, the default local model recognised only about 6 in 10 of the
-> mails that Claude marked as important. Do not rely on it alone to notice important mail yet.
+> **Known limit:** on 136 mails from one mailbox owner, the default local model together with the
+> built-in rules found 44 of the 58 mails that Claude marked as important. Without repeated Google
+> alerts it was 14 of 28. Do not rely on it alone to notice important mail yet.
 
 ## What it does
 
@@ -24,6 +25,7 @@ topic. Free and open source.
 - **It never deletes permanently.** Only what you choose goes to Trash, which Gmail keeps for 30 days.
 - **It does not suggest deleting** invoices, contracts, orders, or mail with attachments or login
   details. It finds them by searching for words in the full text, so still look over the list first.
+- **The local model never moves mail to Spam.** What it suspects gets `Ordine/5 De verificat` for you to check.
 - **A dry run** (`Simulează`) shows the result without changing anything.
 
 ## What leaves your PC

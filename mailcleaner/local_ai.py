@@ -11,8 +11,8 @@ from .mail import Mail
 URL = "http://127.0.0.1:11434/api/chat"  # fixed on purpose: never another computer
 TIMEOUT_SECONDS = 300  # the first question also loads the model
 CONTEXT_TOKENS = 4096
-MAX_ANSWER_TOKENS = 1000  # stops a model that would never finish
-MAX_CHARS = 3000  # a longer mail would push the instructions out of the context
+VERDICT_TOKENS, LIST_TOKENS = 300, 1000  # stop a model that would never finish
+MAX_CHARS = 1500  # enough to judge a mail, and much faster than the full text
 NOT_RUNNING = "Ollama nu răspunde. Pornește Ollama (ollama.com) și încearcă din nou."
 
 # No proxy, so that the mail text cannot take a detour through another machine.
@@ -32,14 +32,20 @@ class LocalClassifier:
         self._open = open_url
 
     def classify(self, mail: Mail) -> Verdict:
-        return self.ask(SYSTEM, Verdict, build_prompt(mail, self.max_chars))
+        verdict = self._question(
+            SYSTEM, Verdict, build_prompt(mail, self.max_chars), VERDICT_TOKENS)
+        # Small models are sometimes "certain" that a good mail is spam, so the user decides.
+        return verdict.model_copy(update={"sigur": False}) if verdict.categorie == "spam" else verdict
 
     def ask(self, system: str, answer: type[BaseModel], prompt: str) -> BaseModel:
+        return self._question(system, answer, prompt, LIST_TOKENS)
+
+    def _question(self, system: str, answer: type[BaseModel], prompt: str, limit: int) -> BaseModel:
         body = {
             "model": self.model, "stream": False, "think": False,
             "format": answer.model_json_schema(),
             "options": {"temperature": 0, "num_ctx": CONTEXT_TOKENS,
-                        "num_predict": MAX_ANSWER_TOKENS},
+                        "num_predict": limit},
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": prompt}],
         }
