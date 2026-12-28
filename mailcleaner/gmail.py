@@ -77,6 +77,14 @@ class Gmail:
         self.users = service.users()
         self._known: dict[str, bool] = {}
 
+    def close(self) -> None:
+        pass
+
+    def label_names(self) -> dict[str, str]:
+        """id -> name of every label."""
+        result = self.users.labels().list(userId="me").execute(num_retries=RETRIES)
+        return {label["id"]: label["name"] for label in result.get("labels", [])}
+
     def address(self) -> str:
         return self.users.getProfile(userId="me").execute(num_retries=RETRIES)["emailAddress"].lower()
 

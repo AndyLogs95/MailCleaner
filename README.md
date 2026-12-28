@@ -6,7 +6,7 @@ Tidies up Gmail **without your mail leaving your PC**: a local AI model sorts it
 topic. Free and open source.
 
 > **Work in progress.** Runs on Windows from source. The interface and the Gmail labels are in
-> Romanian for now. An installer, simpler sign-in, English and German are planned.
+> Romanian for now. An installer, English and German are planned.
 >
 > **Known limit:** on 136 mails from one mailbox owner, the default local model together with the
 > built-in rules found 50 of the 58 mails that Claude marked as important. Without repeated Google
@@ -64,9 +64,24 @@ ollama pull qwen2.5:7b
 It runs well on a graphics card with 8 GB. Without one it runs on the processor, but much slower.
 To use another model, change `model_local` in `config.toml`.
 
-### 3. Access to Gmail
+### 3. Connect Gmail
 
-You create your own Google app, so nobody else gets access to your mail.
+1. Double-click `Interfata.cmd` and press **+ Adaugă cont** (add account).
+2. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) if you do not have it.
+3. Create an [app password](https://myaccount.google.com/apppasswords) named `MailCleaner`.
+4. Enter your address and the 16 letters. Your normal password does not work here.
+
+Begin with **Simulează** (dry run).
+
+An app password gives access to the whole mailbox. Windows keeps it encrypted in Credential Manager
+and the program sends it only to Google. You can remove it at any time on the same Google page.
+
+> This way of connecting is new and has only been tested with a simulated Gmail so far.
+
+<details>
+<summary>Work or school account, or Advanced Protection: use Google Cloud instead</summary>
+
+App passwords are not available there. You can create your own Google app, if your organization allows it:
 
 1. Open <https://console.cloud.google.com> and create a project, for example `MailCleaner`.
 2. Search for **Gmail API** and press **Enable**.
@@ -74,14 +89,12 @@ You create your own Google app, so nobody else gets access to your mail.
 4. Under **Audience → Test users**, add every Gmail address you want to sort.
 5. Under **Clients**, create a client of type **Desktop app** and download the JSON file.
 6. Put the file in the program folder and name it `credentials.json`.
+7. Press **+ Adaugă cont**, then **conectarea prin Google Cloud**. Google warns that the app is not
+   verified; it is your own app, so press **Continue**.
 
-### 4. First start
+This access cannot delete mail permanently, but it expires after 7 days while your app is in "Testing" mode.
 
-Double-click `Interfata.cmd`, then press **+ Adaugă cont** (add account). Google warns that the app
-is not verified; it is your own app, so press **Continue**. Begin with **Simulează** (dry run).
-
-The sign-in expires after 7 days while your Google app is in "Testing" mode. Sign in again with
-**+ Adaugă cont**.
+</details>
 
 ## Buttons
 
@@ -89,7 +102,7 @@ The sign-in expires after 7 days while your Google app is in "Testing" mode. Sig
 |---|---|
 | **Simulează** | dry run, changes nothing |
 | **Fă ordine acum** | sorts new mail from the last 30 days, at most 50 per run |
-| **Sortează tot Inboxul** | sorts the whole inbox; Google allows about 270 mails a minute |
+| **Sortează tot Inboxul** | sorts the whole inbox; much faster with an app password than through Google Cloud |
 | **Verifică Spam** | shows good mail found in Spam, moves nothing |
 | **Anulează ultima rulare** | undoes the last run |
 
@@ -107,7 +120,7 @@ To use Claude instead of the local model, set `mod = "abonament"` after `claude.
 
 `conturi/`, `config.toml`, `credentials.json`, `.env` and `mailcleaner.log` hold access to your
 mail or data from it. Git ignores them. Do not share them or attach them to bug reports.
-Access keys are not encrypted yet, so do not use the program on a PC you share with others.
+App passwords are not in these files, but Google Cloud access keys are, unencrypted. Do not use the program on a PC you share with others.
 
 ## Development
 

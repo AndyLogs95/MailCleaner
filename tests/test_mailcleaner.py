@@ -1,5 +1,6 @@
 import base64
 import http.client
+import imaplib
 import io
 import json
 import re
@@ -12,7 +13,7 @@ import anthropic
 import httpx2
 import pytest
 
-from mailcleaner import accounts, bulk, claude_code, index, web
+from mailcleaner import accounts, bulk, claude_code, imap, index, secrets_store, web
 from mailcleaner.classifier import Classifier, ClassifyError, FatalClassifyError, Verdict, build_prompt
 from mailcleaner.cleaner import LABELS, Cleaner
 from mailcleaner.config import ROOT, Config, load_config
@@ -878,3 +879,222 @@ def test_wrong_answers_are_refused(ui, tmp_path, wrong):
     body = {"account": ME, "id": "1", "answer": "important"} | wrong
     assert call("POST", "/api/raspuns", body, **{"X-Token": token})[0] == 400
     assert call("POST", "/api/raspuns", body)[0] == 403
+
+
+# --- Gmail over IMAP ---
+
+RAW = (b"From: =?utf-8?q?banca=40banca=2Ero=2C?= <hot@rau.example>\r\nSubject: =?utf-8?b?RmFjdHVyxIM=?=\r\n"
+       b"Authentication-Results: mx.google.com; dmarc=pass (p=NONE)\r\n"
+       b"Content-Type: text/plain; charset=utf-8\r\n\r\nBun\xc4\x83 (ziua) \"x\" {3}")
+
+
+class FakeImap:
+    """Gmail's IMAP answers, in the shape in which imaplib returns them."""
+    FOLDERS = {'"[Gmail]/Alle Nachrichten"': "all", '"[Gmail]/Spam"': "spam", '"[Gmail]/Papierkorb"': "trash"}
+
+    def __init__(self, *ids, password="secret", keep_labels=False):
+        self.mails = {i: {"folder": "all", "uid": n + 1, "labels": {"\\Inbox"}} for n, i in enumerate(ids)}
+        self.password, self.names, self.keep_labels = password, ["Ordine", "Caf&AOk-"], keep_labels
+        self.folder = self.literal = None
+        self.commands, self.next_uid, self.drop, self.logins = [], 100, 0, 0
+
+    def login(self, user, password):
+        self.logins += 1
+        if password != self.password:
+            raise imaplib.IMAP4.error(b"[AUTHENTICATIONFAILED] Invalid credentials (Failure)")
+
+    def logout(self): self.folder = None
+
+    def list(self):
+        flags = {"all": "\\All", "spam": "\\Junk", "trash": "\\Trash"}
+        rows = [f'(\\HasNoChildren {flags[k]}) "/" {n}' for n, k in self.FOLDERS.items()]
+        return "OK", [r.encode() for r in [*rows, *(f'(\\HasNoChildren) "/" "{n}"' for n in self.names)]]
+
+    def create(self, name):
+        self.names.append(name.strip('"'))
+        return "OK", [b"Success"]
+
+    def select(self, name):
+        self.folder = self.FOLDERS[name]
+        return "OK", [b"3"]
+
+    def here(self): return {i: m for i, m in self.mails.items() if m["folder"] == self.folder}
+
+    def uid(self, command, *args):
+        self.commands.append((command, *args))
+        if self.drop:
+            self.drop -= 1
+            raise imaplib.IMAP4.abort("connection closed")
+        if command == "SEARCH":
+            literal, self.literal = self.literal, None
+            if args[0] == "X-GM-MSGID":
+                found = [m for i, m in self.here().items() if int(i, 16) == int(args[1])]
+            elif "category:" in args[-1]:
+                found = [m for m in self.here().values() if args[-1].strip('"')[9:] == m.get("category")]
+            elif "in:sent" in args[-1]:
+                found = list(self.here().values()) if "prieten@" in args[-1] else []
+            else:
+                assert args[0] != "CHARSET" or literal
+                found = list(self.here().values())
+            return "OK", [" ".join(str(m["uid"]) for m in found).encode() or None]
+        uids = set(map(int, args[0].split(",")))
+        chosen = {i: m for i, m in self.here().items() if m["uid"] in uids}
+        if command == "FETCH":
+            data = []
+            for i, m in chosen.items():
+                labels = " ".join(x if x[0] == "\\" else f'"{x}"' for x in sorted(m["labels"]))
+                head = f"1 (X-GM-MSGID {int(i, 16)} X-GM-LABELS ({labels}) UID {m['uid']}"
+                if "BODY" not in args[1]:
+                    data.append(f"{head} FLAGS (\\Seen))".encode())
+                    continue
+                head += ' FLAGS () INTERNALDATE "28-Dec-2026 10:00:00 +0000"'
+                if "HEADER" in args[1]:
+                    top, _, text = RAW.partition(b"\r\n\r\n")
+                    top += b"\r\n\r\n"
+                    data += [(f"{head} BODY[HEADER.FIELDS (FROM SUBJECT)] {{{len(top)}}}".encode(), top),
+                             (f" BODY[TEXT]<0> {{{len(text)}}}".encode(), text), b")"]
+                else:
+                    data += [(f"{head} BODY[]<0> {{{len(RAW)}}}".encode(), RAW), b")"]
+            return "OK", data or [None]
+        for m in chosen.values():
+            if command == "STORE":
+                names = {x.strip('"') for x in re.findall(r'"[^"]*"|[^\s()]+', args[2])}
+                m["labels"] = m["labels"] | names if args[1][0] == "+" else m["labels"] - names
+            else:
+                assert command == "MOVE"
+                target = "INBOX" if args[1] == '"INBOX"' else self.FOLDERS[args[1]]
+                if not self.keep_labels:
+                    m["labels"] = set()
+                m["labels"] -= {"\\Inbox"}
+                if target == "INBOX":
+                    m["labels"].add("\\Inbox")
+                m["folder"] = "all" if target == "INBOX" else target
+                self.next_uid += 1
+                m["uid"] = self.next_uid
+        return "OK", [None]
+
+
+def test_imap_reads_a_mail_like_the_api():
+    server = FakeImap("1a2b", "1a2c")
+    server.mails["1a2b"] |= {"category": "promotions", "labels": {"\\Inbox", "\\Starred", "Caf&AOk-"}}
+    gmail = imap.ImapGmail(ME, "secret", lambda: server)
+    assert list(gmail.message_ids("in:inbox")) == ["1a2c", "1a2b"]
+    assert list(gmail.message_ids("chitanță")) == ["1a2c", "1a2b"]
+    for message in (gmail.get("1a2b"), gmail.read_headers(["1a2b"])[0]):
+        mail = parse_message(message)
+        assert (mail.id, mail.subject, mail.body, mail.dmarc) == ("1a2b", "Factură", 'Bună (ziua) "x" {3}', "pass")
+        assert mail.address == "hot@rau.example"  # not the address hidden in the name
+        assert mail.labels == {"INBOX", "STARRED", "UNREAD", "Café", "CATEGORY_PROMOTIONS"}
+    assert gmail.get("ffff") is None and gmail.current_labels("ffff") is None
+    assert gmail.has_written_to("prieten@a.de") and not gmail.has_written_to("altul@a.de")
+
+
+@pytest.mark.parametrize("keep_labels", [True, False])  # whether a move keeps the labels
+@pytest.mark.parametrize("many", [False, True])
+def test_imap_moves_and_restores_exactly(keep_labels, many):
+    ids = [f"{i:x}" for i in range(1, 41)]
+    server = FakeImap(*ids, keep_labels=keep_labels)
+    gmail = imap.ImapGmail(ME, "secret", lambda: server)
+    name = gmail.ensure_labels(["Ordine/6 De șters"])["Ordine/6 De șters"]
+    gmail.ensure_labels(["Ordine/6 De șters", "Café"])
+    assert len(server.names) == 3  # created once, and an existing one is recognised
+
+    def change(add, remove):
+        if many:
+            gmail.modify_many(ids, add, remove)
+        else:
+            assert gmail.modify("5", add, remove)
+        return gmail.current_labels("5") - {"UNREAD"}
+    assert change([name], ["INBOX"]) == {name}
+    assert change(["TRASH"], ["INBOX"]) >= {"TRASH"}
+    assert change(["INBOX"], ["TRASH", name]) == {"INBOX"}
+    assert change(["SPAM"], ["INBOX"]) >= {"SPAM"}
+    assert change([], ["SPAM"]) == set()
+    assert {c[0] for c in server.commands} <= {"SEARCH", "FETCH", "STORE", "MOVE"}  # nothing that deletes
+
+
+def test_imap_reconnects_once_and_explains_a_wrong_password():
+    server = FakeImap("1")
+    gmail = imap.ImapGmail(ME, "secret", lambda: server)
+    server.drop = 1
+    assert list(gmail.message_ids("in:inbox")) == ["1"] and server.logins == 2
+    server.drop = 2
+    with pytest.raises(imaplib.IMAP4.abort):
+        list(gmail.message_ids("in:inbox"))
+    with pytest.raises(LoginNeeded, match="parola de aplicație") as error:
+        imap.ImapGmail(ME, "gresit", lambda: server)
+    assert "gresit" not in str(error.value)
+
+
+def test_label_names_survive_the_imap_encoding():
+    for name in ("Ordine/6 De șters", "A&B", "Știri & 日本", "&-"):
+        assert imap.decode_name(imap.encode_name(name)) == name
+    assert imap.encode_name("Café") == "Caf&AOk-"
+
+
+def test_whole_cleaner_works_over_imap():
+    server = FakeImap("1", "2")
+    c = Cleaner(imap.ImapGmail(ME, "secret", lambda: server), Store(":memory:"), FakeClaude("notificare"),
+                Config(), out=lambda *_: None)
+    c.run(apply=True)
+    assert server.mails["1"]["labels"] == {"\\Inbox", imap.encode_name(LABELS[IMPORTANT])}  # an invoice is raised
+    assert c.act("1", "cos") and server.mails["1"]["folder"] == "trash"
+    c.undo(everything=True)
+    assert all(m["folder"] == "all" and m["labels"] == {"\\Inbox"} for m in server.mails.values())
+
+
+def test_index_over_imap():
+    store = Store(":memory:")
+    gmail = imap.ImapGmail(ME, "secret", lambda: FakeImap("1", "2"))
+    index.build(gmail, store, list(gmail.message_ids("in:inbox")))
+    row = store.db.execute("SELECT * FROM mail_index WHERE message_id='1'").fetchone()
+    assert row["subject"] == "Factură" and row["sent_ms"] == 1798452000000 and "ziua" in row["snippet"]
+
+
+def test_switching_to_an_app_password_keeps_undo(tmp_path, monkeypatch):
+    service, kept = FakeService(message("1")), {}
+    monkeypatch.setattr(accounts, "FOLDER", tmp_path)
+    monkeypatch.setattr(accounts.gmail, "connect", lambda token: Gmail(service))
+    monkeypatch.setattr(accounts.gmail, "revoke", lambda token: None)
+    monkeypatch.setattr(secrets_store, "save", kept.__setitem__)
+    monkeypatch.setattr(secrets_store, "read", kept.get)
+    monkeypatch.setattr(secrets_store, "delete", lambda address: kept.pop(address))
+    server = FakeImap("1", password="abcdefgh")
+    monkeypatch.setattr(accounts, "ImapGmail", lambda a, p: imap.ImapGmail(a, p, lambda: server))
+    place = tmp_path / ME
+    place.mkdir()
+    (place / "token.json").write_text("{}")
+    store = accounts.open_store(ME)
+    cleaner(service, FakeClaude("important"), store).run(apply=True)
+    server.mails["1"]["labels"].add(imap.encode_name(LABELS[IMPORTANT]))
+    assert accounts.login_with_password(f" {ME.upper()} ", "abcd efgh") == ME
+    assert not (place / "token.json").exists() and accounts.addresses() == [ME]
+    assert "abcdefgh" not in "".join(p.read_text(errors="ignore") for p in place.iterdir())
+    Cleaner(accounts.connect(ME), store, None, Config(), out=lambda *_: None).undo(True)
+    assert server.mails["1"]["labels"] == {"\\Inbox"}
+    store.close()
+    accounts.remove(ME)
+    assert not kept and not place.exists()
+
+
+def test_windows_keeps_the_password():
+    address = "proba@example.invalid"
+    try:
+        secrets_store.save(address, "parolă de probă")
+        assert secrets_store.read(address) == "parolă de probă"
+    finally:
+        secrets_store.delete(address)
+    assert secrets_store.read(address) is None
+
+
+def test_interface_login_never_returns_the_password(ui):
+    call, token, _, _ = ui
+    auth = {"X-Token": token}
+    seen = []
+    web_accounts = FakeAccounts
+    web_accounts.login_with_password = lambda self, a, p: seen.append((a, p)) or a
+    assert call("POST", "/api/login", {"address": ME, "password": "secret-secret"}, **auth)[0] == 200
+    state = finish(call, token)
+    assert seen == [(ME, "secret-secret")] and "secret-secret" not in json.dumps(state)
+    assert call("POST", "/api/login", {"address": ME}, **auth)[0] == 400
+    assert call("POST", "/api/login", {"address": 5, "password": "x"}, **auth)[0] == 400

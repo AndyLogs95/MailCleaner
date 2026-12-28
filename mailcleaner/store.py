@@ -109,6 +109,16 @@ class Store:
                 "UPDATE changes SET added=:added, removed=:removed, status=:status,"
                 " run_id=:run_id WHERE message_id=:id", [values | {"id": i} for i in message_ids])
 
+    def rename_labels(self, names: dict[str, str]) -> None:
+        """Change label ids in the journal, so that undo works with another kind of login."""
+        def new(text):
+            return json.dumps(sorted(names.get(x, x) for x in json.loads(text)))
+        with self.db:
+            for row in self.db.execute("SELECT DISTINCT added, removed FROM changes").fetchall():
+                self.db.execute(
+                    "UPDATE changes SET added=?, removed=? WHERE added=? AND removed=?",
+                    (new(row["added"]), new(row["removed"]), row["added"], row["removed"]))
+
     def set_topics(self, items: list[tuple[str, str]]) -> None:
         with self.db:
             self.db.executemany("INSERT OR REPLACE INTO topics VALUES (?,?)", items)

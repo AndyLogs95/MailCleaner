@@ -5,6 +5,7 @@ import time
 from googleapiclient.errors import HttpError
 from googleapiclient.http import BatchHttpRequest
 
+from .imap import ImapGmail
 from .mail import Mail, clean_line, parse_message
 
 HEADERS = ["From", "Reply-To", "Subject", "Date", "List-Unsubscribe", "Authentication-Results"]
@@ -12,6 +13,8 @@ BATCH = 15  # Gmail refuses more parallel reads per user
 # Gmail allows about 300 reads a minute per user. Asking faster only gets refusals.
 SECONDS_PER_BATCH = 3.3
 WAIT_AFTER_REFUSAL = 20
+IMAP_BATCH = 100
+
 
 def missing(store, ids: list[str]) -> list[str]:
     have = {r[0] for r in store.db.execute("SELECT message_id FROM mail_index")}
@@ -34,6 +37,13 @@ def build(gmail, store, ids: list[str], progress=lambda done, total: None,
     """Read what is missing. It can be stopped and continued at any time."""
     todo = missing(store, ids)
     total = len(todo)
+    if isinstance(gmail, ImapGmail):  # no limit per minute here
+        for start in range(0, total, IMAP_BATCH):
+            if should_stop():
+                return
+            _save(store, gmail.read_headers(todo[start:start + IMAP_BATCH]))
+            progress(min(start + IMAP_BATCH, total), total)
+        return
     while todo and not should_stop():
         chunk, todo = todo[:BATCH], todo[BATCH:]
         found, retry, started = [], [], time.monotonic()

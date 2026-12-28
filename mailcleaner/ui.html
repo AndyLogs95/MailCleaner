@@ -78,6 +78,16 @@ li.undone{opacity:.6}
 .reply button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on)}
 .preview{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
 #ask a{font-size:13px;color:var(--accent)}
+#connect{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(560px,calc(100vw - 32px))}
+#connect::backdrop{background:#0007}
+#connect h2{font-size:19px;margin:0 0 6px}
+#connect ol{padding-left:20px;margin:14px 0}
+#connect li{display:list-item;padding:0;border:0;margin-bottom:12px}
+#connect a{color:var(--accent)}
+#connect label{display:block;font-weight:600;margin-top:10px}
+#connect input{display:block;width:100%;margin-top:4px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+#connect .note{font-size:14px;color:var(--soft);margin:10px 0}
+#connect .actions{margin-top:16px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -118,6 +128,21 @@ li.undone{opacity:.6}
   <button data-action="scoate_din_cos">Scoate din Coș</button>
   <button data-action="original">Anulează schimbările</button>
 </div>
+<dialog id="connect" aria-labelledby="connecttitle">
+  <form id="connectform">
+    <h2 id="connecttitle">Conectează un cont Gmail</h2>
+    <ol>
+      <li>Ai nevoie de <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">verificarea în doi pași</a>. Dacă e pornită deja, treci mai departe.</li>
+      <li>Deschide <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">Parole pentru aplicații</a>, scrie numele <b>MailCleaner</b> și apasă <b>Creează</b>.</li>
+      <li>Google îți arată o parolă de 16 litere. Copiaz-o aici:
+        <label>Adresa de Gmail<input id="mailbox" type="email" required autocomplete="off" spellcheck="false"></label>
+        <label>Parola de aplicație<input id="apppassword" type="password" required autocomplete="off" placeholder="16 litere, nu parola ta obișnuită"></label></li>
+    </ol>
+    <p class="note">Parola dă acces la tot contul de mail. Windows o păstrează criptată pe acest PC, iar programul o trimite doar la Google. O poți anula oricând din aceeași pagină Google.</p>
+    <p class="note">Nu merge la conturi de firmă sau școală și nici cu Protecție avansată. Atunci folosește <button type="button" class="link" id="cloudlogin">conectarea prin Google Cloud</button>, explicată în README.</p>
+    <div class="actions"><button class="main">Conectează</button><button type="button" id="connectclose">Renunță</button></div>
+  </form>
+</dialog>
 </main>
 <script>
 const TOKEN = "__TOKEN__";
@@ -187,7 +212,8 @@ function drawStatus() {
   const s = state, busy = s.running, found = s.items.length;
   const errors = s.errors.concat(notice || [], s.login.error || []);
   let text;
-  if (s.login.active) text = "Alege contul Google în fereastra de browser care s-a deschis. Dacă Google refuză accesul, adresa trebuie adăugată la Test users în Google Cloud.";
+  if (s.login.active && s.login.password) text = "Verific parola la Google…";
+  else if (s.login.active) text = "Alege contul Google în fereastra de browser care s-a deschis. Dacă Google refuză accesul, adresa trebuie adăugată la Test users în Google Cloud.";
   else if (busy) text = WORK[s.kind] + "… " + (s.progress || (found ? count(found, "mail", "mailuri") + " până acum" : ""));
   else if (errors.length) text = errors.concat(s.messages).join(" ");
   else if (!s.accounts.length) text = "Niciun cont conectat. Apasă „Adaugă cont”.";
@@ -216,7 +242,7 @@ function drawAccounts() {
     return b;
   };
   const add = el("button", "plain", "+ Adaugă cont");
-  add.onclick = () => send("login");
+  add.onclick = () => $("connect").showModal();
   const list = state.accounts.map(a => chip(a, a));
   if (state.accounts.length > 1) list.unshift(chip("Toate conturile", ""));
   list.push(add);
@@ -388,6 +414,16 @@ for (const kind of ["simulare", "ordine", "ordine_tot", "spam", "anulare"]) $(ki
   topic = ""; everything = false;
   filter = kind === "spam" ? "in_spam" : ""; selected.clear();
   send(kind, {account});
+};
+$("connectclose").onclick = () => $("connect").close();
+$("connect").onclose = () => { $("apppassword").value = ""; };   // also after "Renunță" or Esc
+$("cloudlogin").onclick = () => { $("connect").close(); send("login"); };
+$("connectform").onsubmit = e => {
+  e.preventDefault();
+  const body = {address: $("mailbox").value.trim(), password: $("apppassword").value};
+  $("apppassword").value = "";
+  $("connect").close();
+  send("login", body);
 };
 $("stop").onclick = () => send("stop");
 let typing; $("search").oninput = () => { clearTimeout(typing); typing = setTimeout(reset, 250); };

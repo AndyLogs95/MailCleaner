@@ -1,4 +1,6 @@
 """Turn the failures a user can meet into one clear sentence."""
+import imaplib
+
 from google.auth.exceptions import TransportError
 from googleapiclient.errors import HttpError
 from httplib2 import HttpLib2Error
@@ -6,7 +8,7 @@ from httplib2 import HttpLib2Error
 from .classifier import FatalClassifyError
 from .gmail import LoginNeeded
 
-EXPECTED = (LoginNeeded, FatalClassifyError, ValueError, HttpError,
+EXPECTED = (LoginNeeded, FatalClassifyError, ValueError, HttpError, imaplib.IMAP4.error,
             OSError, HttpLib2Error, TransportError)
 
 

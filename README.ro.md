@@ -6,7 +6,7 @@ Face ordine în Gmail **fără ca mailurile să plece de pe PC-ul tău**: le sor
 subiecte cu un model AI care rulează local. Gratuit și open source.
 
 > **Versiune de lucru.** Merge pe Windows, din codul sursă. Interfața e în română.
-> Un installer și o conectare mai simplă sunt în lucru.
+> Un installer e în lucru.
 >
 > **Limită cunoscută:** pe 136 de mailuri ale unei singure persoane, modelul local implicit și regulile
 > din program au găsit 50 din cele 58 marcate importante de Claude. Fără alertele Google repetate au fost
@@ -63,9 +63,24 @@ ollama pull qwen2.5:7b
 Merge bine pe o placă video cu 8 GB. Fără placă video merge și pe procesor, dar mult mai încet.
 Pentru alt model, schimbă `model_local` în `config.toml`.
 
-### 3. Accesul la Gmail
+### 3. Conectează Gmail
 
-Îți faci propria aplicație Google, ca nimeni altcineva să nu aibă acces la mailurile tale.
+1. Dublu-clic pe `Interfata.cmd` și apasă **+ Adaugă cont**.
+2. Pornește [verificarea în doi pași](https://myaccount.google.com/signinoptions/twosv), dacă nu o ai deja.
+3. Creează o [parolă de aplicație](https://myaccount.google.com/apppasswords) cu numele `MailCleaner`.
+4. Scrie adresa ta și cele 16 litere. Parola obișnuită nu merge aici.
+
+Începe cu **Simulează**.
+
+Parola de aplicație dă acces la tot contul de mail. Windows o păstrează criptată în Credential Manager,
+iar programul o trimite doar la Google. O poți anula oricând din aceeași pagină Google.
+
+> Conectarea aceasta e nouă și deocamdată a fost testată doar cu un Gmail simulat.
+
+<details>
+<summary>Cont de firmă sau școală ori Protecție avansată: folosește Google Cloud</summary>
+
+Acolo nu există parole de aplicație. Îți poți face propria aplicație Google, dacă organizația permite:
 
 1. Intră pe <https://console.cloud.google.com> și creează un proiect, de exemplu `MailCleaner`.
 2. Caută **Gmail API** și apasă **Enable**.
@@ -73,20 +88,19 @@ Pentru alt model, schimbă `model_local` în `config.toml`.
 4. La **Audience → Test users**, adaugă fiecare adresă Gmail pe care vrei s-o sortezi.
 5. La **Clients**, creează un client de tip **Desktop app** și descarcă fișierul JSON.
 6. Pune fișierul în folderul programului, cu numele `credentials.json`.
+7. Apasă **+ Adaugă cont**, apoi **conectarea prin Google Cloud**. Google avertizează că aplicația nu e
+   verificată; e aplicația ta, deci apasă **Continue**.
 
-### 4. Prima pornire
+Accesul acesta nu permite ștergerea definitivă, dar expiră după 7 zile, cât timp aplicația e în modul „Testing”.
 
-Dublu-clic pe `Interfata.cmd`, apoi **+ Adaugă cont**. Google avertizează că aplicația nu e
-verificată; e aplicația ta, deci apasă **Continue**. Începe cu **Simulează**.
-
-Conectarea expiră după 7 zile, cât timp aplicația ta Google e în modul „Testing”. O refaci tot din **+ Adaugă cont**.
+</details>
 
 ## Folosire
 
 - **Fă ordine acum:** sortează mailurile noi din ultimele 30 de zile, cel mult 50 la o rulare.
 - **Sortează tot Inboxul:** evaluează expeditorii pe grupuri. Reclamele și notificările vechi primesc
-  `Ordine/6 De șters` și ies din Inbox, la fel și newsletterele vechi. Google permite cam 270 de
-  mailuri citite pe minut, deci 17.000 durează peste o oră. Dacă o oprești, continuă de unde a rămas.
+  `Ordine/6 De șters` și ies din Inbox, la fel și newsletterele vechi. Prin Google Cloud se citesc cam
+  270 de mailuri pe minut, deci 17.000 durează peste o oră; cu parolă de aplicație e mai rapid. Dacă o oprești, continuă de unde a rămas.
 - **De șters:** te uiți peste listă și le ștergi pe toate odată sau doar pe cele bifate.
 - **Verifică Spam:** arată ce pare bun. Nu mută nimic, decizi tu.
 - **Anulează ultima rulare:** pune totul la loc.
@@ -117,7 +131,7 @@ Pentru Claude în loc de modelul local: `mod = "abonament"`, după `claude.cmd a
 
 `conturi/`, `config.toml`, `credentials.json`, `.env` și `mailcleaner.log` conțin accesul la mail
 sau date din mailuri. Git le ignoră. Nu le trimite nimănui și nu le pune în rapoarte de erori.
-Cheile de acces nu sunt încă criptate, deci nu folosi programul pe un PC împărțit cu alții.
+Parolele de aplicație nu sunt în aceste fișiere, dar cheile de la Google Cloud sunt, necriptate. Nu folosi programul pe un PC împărțit cu alții.
 
 ## Pentru dezvoltatori
 

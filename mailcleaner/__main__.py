@@ -1,4 +1,5 @@
 import argparse
+import getpass
 import sys
 from datetime import datetime
 
@@ -26,7 +27,9 @@ def _setup_output() -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mailcleaner", description="Face ordine în Gmail.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("login", help="conectează un cont Google, în browser")
+    login = commands.add_parser("login", help="conectează un cont Google")
+    login.add_argument("--parola", metavar="ADRESA",
+                       help="cu parolă de aplicație, fără proiect în Google Cloud")
     commands.add_parser("conturi", help="arată conturile conectate")
     run = commands.add_parser("run", help="simulare; cu --aplica face și schimbările")
     run.add_argument("--aplica", action="store_true", help="pune etichete și mută spamul")
@@ -104,7 +107,11 @@ def main() -> int:
     try:
         accounts.migrate()
         if args.command == "login":
-            print(f"Conectat la {accounts.login()}")
+            if args.parola:
+                password = getpass.getpass("Parola de aplicație (nu se vede când o scrii): ")
+                print(f"Conectat la {accounts.login_with_password(args.parola, password)}")
+            else:
+                print(f"Conectat la {accounts.login()}")
         elif args.command == "interfata":
             web.serve(args.port, open_browser=not args.fara_browser)
         elif args.command == "conturi":

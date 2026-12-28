@@ -38,7 +38,7 @@ class Job:
         self.items: list[dict] = []
         self.messages: list[str] = []
         self.errors: list[str] = []
-        self.login = {"active": False, "error": "", "address": ""}
+        self.login = {"active": False, "error": "", "address": "", "password": False}
 
     def start(self, kind: str, chosen: list[str], action: str = "", mails=()) -> bool:
         with self._lock:
@@ -53,13 +53,15 @@ class Job:
     def stop(self) -> None:
         self._stop.set()
 
-    def start_login(self) -> None:
+    def start_login(self, address: str = "", password: str = "") -> None:
         # A new attempt replaces one that was abandoned in the browser.
-        attempt = self.login = {"active": True, "error": "", "address": ""}
+        attempt = self.login = {"active": True, "error": "", "address": "",
+                                "password": bool(password)}
 
         def work():
             try:
-                attempt["address"] = self.accounts.login()
+                attempt["address"] = (self.accounts.login_with_password(address, password)
+                                      if password else self.accounts.login())
             except EXPECTED as e:
                 attempt["error"] = explain(e)
             except Exception as e:
@@ -98,7 +100,7 @@ class Job:
             if "↳" not in text:
                 self.messages.append(text.strip())
 
-        store = self.accounts.open_store(address)
+        store, account = self.accounts.open_store(address), None
         try:
             account = self.accounts.connect(address)
             config = load_config()
@@ -124,6 +126,8 @@ class Job:
                 if not counts and not self._stop.is_set():
                     self.messages.append("Niciun mail nou.")
         finally:
+            if account:
+                account.close()
             store.close()
 
     def state(self) -> dict:
@@ -225,6 +229,8 @@ def make_server(port: int, job: Job) -> ThreadingHTTPServer:
 
         def do_POST(self):
             if not self._allowed(need_token=True):
+                # Windows drops the answer if the request was not read.
+                self.rfile.read(min(int(self.headers.get("Content-Length") or 0), MAX_BODY))
                 return
             kind = self.path.removeprefix("/api/")
             try:
@@ -237,7 +243,14 @@ def make_server(port: int, job: Job) -> ThreadingHTTPServer:
                 job.stop()
                 return {"ok": True}, 200
             if kind == "login":
-                job.start_login()
+                address, password = body.get("address", ""), body.get("password", "")
+                if not isinstance(address, str) or not isinstance(password, str):
+                    raise ValueError("date nevalide")
+                if address and not password:
+                    raise ValueError("lipsește parola de aplicație")
+                if job.running:  # switching the login changes the journal of the account
+                    return {"error": "Așteaptă să termin ce lucrez acum."}, 409
+                job.start_login(address, password)
                 return {"ok": True}, 200
             if kind == "raspuns":
                 job.answer(body)
