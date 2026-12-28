@@ -1141,3 +1141,17 @@ def test_answers_keep_old_mails_from_being_proposed_for_deletion(monkeypatch):
     s.store.answer("1", "important")
     s.run(apply=True)
     assert all(LABELS[IMPORTANT] in in_order(service, i) for i in "12")
+
+
+def test_local_ai_does_not_take_a_newsletter_for_a_personal_mail():
+    ai, _ = local('{"motiv": "m", "categorie": "de_citit", "sigur": true}')
+    assert ai.classify(Mail(id="1")).categorie == "de_citit"
+    assert ai.classify(Mail(id="1", has_unsubscribe=True)).categorie == "newsletter"
+    assert ai.classify(Mail(id="1", labels=frozenset({"CATEGORY_PROMOTIONS"}))).categorie == "newsletter"
+    ai, _ = local('{"motiv": "m", "categorie": "important", "sigur": true}')
+    assert ai.classify(Mail(id="1", has_unsubscribe=True)).categorie == "important"
+
+
+def test_less_important_means_a_notification():
+    answers = [("info@shop.de", "Comanda 1 a plecat", "mai_putin")]
+    assert learn(from_shop("Comanda 2 a plecat"), answers).category == NOTIFICATION

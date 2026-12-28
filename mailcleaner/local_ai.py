@@ -35,7 +35,13 @@ class LocalClassifier:
         verdict = self._question(
             SYSTEM, Verdict, build_prompt(mail, self.max_chars), VERDICT_TOKENS)
         # Small models are sometimes "certain" that a good mail is spam, so the user decides.
-        return verdict.model_copy(update={"sigur": False}) if verdict.categorie == "spam" else verdict
+        if verdict.categorie == "spam":
+            return verdict.model_copy(update={"sigur": False})
+        # They also take a friendly newsletter for a personal mail.
+        if verdict.categorie == "de_citit" and (
+                mail.has_unsubscribe or "CATEGORY_PROMOTIONS" in mail.labels):
+            return verdict.model_copy(update={"categorie": "newsletter"})
+        return verdict
 
     def ask(self, system: str, answer: type[BaseModel], prompt: str) -> BaseModel:
         return self._question(system, answer, prompt, LIST_TOKENS)

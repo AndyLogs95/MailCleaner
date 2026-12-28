@@ -81,7 +81,7 @@ def apply_rules(mail: Mail, config: Config, answers=()) -> Decision | None:
 
 
 # What an answer of the user in the interface means for sorting.
-ANSWER_CATEGORY = {"important": IMPORTANT, "mai_putin": READ, "stiri": NEWSLETTER,
+ANSWER_CATEGORY = {"important": IMPORTANT, "mai_putin": NOTIFICATION, "stiri": NEWSLETTER,
                    "neimportant": NOTIFICATION}
 SAME_KIND = 0.75  # how alike two subjects must be
 ENOUGH_ANSWERS = 2  # agreeing answers that settle a sender
