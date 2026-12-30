@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MailCleaner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='43' font-family='Segoe UI' font-size='32' font-weight='700' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--ink:#1d2421;--soft:#5d6863;--line:#dde1dc;--accent:#1f6b52;--on:#fff;
 --important:#c8372d;--de_citit:#b07a00;--notificare:#2f6fb3;--newsletter:#75807b;--de_verificat:#c2600c;--spam:#7a3fa0;--de_sters:#8a5a44;color-scheme:light dark}
@@ -175,6 +176,13 @@ async function send(kind, body) {
   try { const r = await call(kind, body || {}); if (r.error) notice = r.error; } catch (e) { return; }
   await refresh();
 }
+// Links open in the usual browser, where the user is signed in, not in the window of the program.
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[target=_blank]");
+  if (!a) return;
+  e.preventDefault();
+  send("deschide", {url: a.href});
+});
 const simulated = () => state.kind === "simulare" && state.items.length > 0;
 const keyOf = r => r.account + " " + r.message_id;
 const count = (n, one, many) => n + " " + (n === 1 ? one : many);

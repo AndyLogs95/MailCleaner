@@ -6,7 +6,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import accounts
+from . import accounts, app_window
 from .claude_code import make_classifier
 from .bulk import BulkSorter
 from .cleaner import ACTIONS, TRASH, Cleaner
@@ -18,6 +18,7 @@ from .store import ANSWERS
 PAGE = Path(__file__).with_name("ui.html")
 MAX_ROWS = 300  # shown at once; actions can still cover a whole filter
 MAX_BODY = 1_000_000
+LINKS = ("https://mail.google.com/mail/", "https://myaccount.google.com/")  # the only pages it opens
 
 
 class Server(ThreadingHTTPServer):
@@ -190,7 +191,7 @@ def make_server(port: int, job: Job) -> ThreadingHTTPServer:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Security-Policy",
-                             "default-src 'none'; style-src 'unsafe-inline'; "
+                             "default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
                              "script-src 'unsafe-inline'; connect-src 'self'; "
                              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             self.end_headers()
@@ -241,6 +242,11 @@ def make_server(port: int, job: Job) -> ThreadingHTTPServer:
         def _command(self, kind: str, body: dict) -> tuple[dict, int]:
             if kind == "stop":
                 job.stop()
+                return {"ok": True}, 200
+            if kind == "deschide":
+                if not isinstance(body["url"], str) or not body["url"].startswith(LINKS):
+                    raise ValueError("adresă nepermisă")
+                webbrowser.open(body["url"])
                 return {"ok": True}, 200
             if kind == "login":
                 address, password = body.get("address", ""), body.get("password", "")
@@ -299,14 +305,17 @@ def serve(port: int, open_browser: bool = True) -> None:
         url = f"http://127.0.0.1:{port}"
         print(f"Portul {port} e deja folosit, probabil interfața e pornită: {url}")
         if open_browser:
-            webbrowser.open(url)
+            app_window.show("MailCleaner", url)
         return
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    print(f"Interfața e deschisă la {url}\nLasă fereastra asta deschisă. O oprești cu Ctrl+C.")
-    if open_browser:
-        webbrowser.open(url)
+    print(f"Interfața e deschisă la {url}\nO oprești închizând fereastra sau cu Ctrl+C.")
+    window = app_window.show("MailCleaner", url) if open_browser else None
     try:
-        server.serve_forever()
+        if window:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            app_window.wait(window, lambda: job.running)  # started work is finished first
+        else:
+            server.serve_forever()
     except KeyboardInterrupt:
         print("Oprit.")
     finally:

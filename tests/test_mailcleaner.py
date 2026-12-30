@@ -484,6 +484,18 @@ def test_interface_rejects_bad_requests(ui):
     assert not service.modified
 
 
+def test_interface_opens_only_google_pages(ui, monkeypatch):
+    call, token, _, _ = ui
+    opened = []
+    monkeypatch.setattr(web.webbrowser, "open", opened.append)
+    good = "https://mail.google.com/mail/?authuser=eu#all/1"
+    assert call("POST", "/api/deschide", {"url": good}, **{"X-Token": token})[0] == 200
+    for bad in ("https://mail.google.com.rau.ro/mail/", "file:///C:/Windows", "http://mail.google.com/mail/", 7):
+        assert call("POST", "/api/deschide", {"url": bad}, **{"X-Token": token})[0] == 400, bad
+    assert call("POST", "/api/deschide", {"url": good})[0] == 403
+    assert opened == [good]
+
+
 def test_interface_login_error_and_disconnect(ui):
     call, token, _, _ = ui
     auth = {"X-Token": token}

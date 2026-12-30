@@ -3,7 +3,7 @@ import getpass
 import sys
 from datetime import datetime
 
-from . import accounts, web
+from . import accounts, app_window, web
 from .bulk import BulkSorter
 from .claude_code import make_classifier
 from .cleaner import ICONS, Cleaner
@@ -37,8 +37,9 @@ def _parser() -> argparse.ArgumentParser:
         "tot", help="sortează tot Inboxul pe importanță și subiecte; poate dura peste o oră")
     undo = commands.add_parser("undo", help="anulează ultima rulare")
     undo.add_argument("--tot", action="store_true", help="anulează toate rulările")
-    ui = commands.add_parser("interfata", help="deschide interfața în browser")
+    ui = commands.add_parser("interfata", help="deschide interfața în fereastra ei")
     ui.add_argument("--port", type=int, default=8765)
+    ui.add_argument("--fara-consola", action="store_true", help="fără fereastra neagră (pentru dublu clic)")
     ui.add_argument("--fara-browser", action="store_true", help="nu deschide browserul")
     log = commands.add_parser("jurnal", help="arată ultimele schimbări")
     log.add_argument("-n", type=int, default=30, help="câte (implicit 30)")
@@ -113,6 +114,8 @@ def main() -> int:
             else:
                 print(f"Conectat la {accounts.login()}")
         elif args.command == "interfata":
+            if args.fara_consola:
+                app_window.without_console("MailCleaner")
             web.serve(args.port, open_browser=not args.fara_browser)
         elif args.command == "conturi":
             print("\n".join(accounts.addresses()) or "Niciun cont conectat.")
